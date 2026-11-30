@@ -93,9 +93,31 @@ func pcsKeepCookies(resp *http.Response) {
 	}
 }
 
+// الرد ممكن ييجي مضغوط (gzip) حتى لو PCS مش كاتب كده في الـ headers — نفكه بنفسنا
+func pcsBody(resp *http.Response) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 512<<20))
+	if err != nil {
+		return nil, err
+	}
+	for i := 0; i < 2 && len(b) > 2 && b[0] == 0x1f && b[1] == 0x8b; i++ {
+		zr, err := gzip.NewReader(bytes.NewReader(b))
+		if err != nil {
+			return nil, err
+		}
+		u, err := io.ReadAll(zr)
+		zr.Close()
+		if err != nil {
+			return nil, err
+		}
+		b = u
+	}
+	return b, nil
+}
+
 // نفس اللي المتصفح بيبعته
 func pcsHeaders(req *http.Request) {
 	req.Header.Set("Accept", "application/json, text/plain, */*")
+	req.Header.Set("Accept-Encoding", "gzip")
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Actualat/"+appVersion)
 	req.Header.Set("Origin", pcsBase)
 	req.Header.Set("Referer", pcsBase+"/projects")
@@ -123,7 +145,9 @@ func pcsPost(path string, body interface{}) (map[string]interface{}, int, error)
 	defer resp.Body.Close()
 	pcsKeepCookies(resp)
 	var out map[string]interface{}
-	json.NewDecoder(resp.Body).Decode(&out)
+	if b, err := pcsBody(resp); err == nil {
+		json.Unmarshal(b, &out)
+	}
 	return out, resp.StatusCode, nil
 }
 
@@ -143,13 +167,19 @@ func pcsGet(path string, q url.Values) (map[string]interface{}, error) {
 	if resp.StatusCode == 401 {
 		return nil, errors.New("انتهت الجلسة على PCS — ادخل تاني")
 	}
+	b, err := pcsBody(resp)
+	if err != nil {
+		return nil, fmt.Errorf("مقدرتش أقرا رد PCS على %s: %v", path, err)
+	}
 	if resp.StatusCode != 200 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+		if len(b) > 300 {
+			b = b[:300]
+		}
 		return nil, fmt.Errorf("PCS رد بـ %d على %s: %s", resp.StatusCode, path, strings.TrimSpace(string(b)))
 	}
 	var out map[string]interface{}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, err
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil, fmt.Errorf("رد PCS على %s مش JSON: %v", path, err)
 	}
 	return out, nil
 }

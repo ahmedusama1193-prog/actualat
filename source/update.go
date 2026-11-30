@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const appVersion = "2.30"
+const appVersion = "2.31"
 
 // مكان ملف التحديثات — بيتظبط لما نربط GitHub (فاضي = التحديث مقفول)
 var updateManifestURL = "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/main/latest.json"
