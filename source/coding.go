@@ -896,7 +896,68 @@ func ruleForTask(task string) *csiRule {
 	return nil
 }
 
+// التصنيف + عقل التكويد (2.28): القواعد بتجيب CSI، والعقل بيصحح الـ Task (BOQ) والـ Cost (الموارد)
 func (cs *codingState) classifyOne(it *cdItem, prev *cdItem, cl *CodeLists) {
+	cs.classifyRules(it, prev, cl)
+	if it.Conf == "memory" || it.Src == "زي البند اللي قبله" {
+		return
+	}
+	if cs.mode == "res" {
+		typ := ""
+		if l, ok := rtLabels[it.RT]; ok {
+			typ = l[0]
+		}
+		if bc, p := brainBest("mat:c", it.Desc, it.Unit, it.TypeTxt+" "+typ); bc != "" && cl.byC[bc] != nil && (p >= 0.6 || it.Cost == "" || it.Conf == "low" || it.Conf == "none") {
+			if bc != it.Cost {
+				it.Cost = bc
+				it.Src = brainSrc(it.Src)
+			}
+			if it.Task == "" {
+				if bt, _ := brainBest("store:t", it.Desc+" "+it.ctx, it.Unit, ""); bt != "" && cl.byT[bt] != nil {
+					it.Task = bt
+				}
+			}
+			it.Conf = brainConf(it.Conf, p)
+		}
+		return
+	}
+	if bt, p := brainBest("boq:t", it.Desc+" "+it.ctx, it.Unit, ""); bt != "" && cl.byT[bt] != nil && (p >= 0.6 || it.Task == "" || it.Conf == "low" || it.Conf == "none") {
+		if bt != it.Task {
+			it.Task = bt
+			it.Src = brainSrc(it.Src)
+			if it.Rule < 0 {
+				it.setRule(ruleForTask(bt))
+				it.Cost = ruleCost(ruleByID(it.Rule), it.RT, it.Desc)
+			}
+		}
+		it.Conf = brainConf(it.Conf, p)
+	}
+}
+
+func brainSrc(s string) string {
+	if s == "" || strings.HasPrefix(s, "مالقيتش") || strings.HasPrefix(s, "أقرب") {
+		return "عقل التكويد"
+	}
+	return s + " + عقل التكويد"
+}
+
+func brainConf(cur string, p float64) string {
+	switch {
+	case p >= 0.8:
+		return "high"
+	case p >= 0.6:
+		if cur == "high" {
+			return cur
+		}
+		return "mid"
+	}
+	if cur == "none" || cur == "" {
+		return "low"
+	}
+	return cur
+}
+
+func (cs *codingState) classifyRules(it *cdItem, prev *cdItem, cl *CodeLists) {
 	mode := cs.mode
 	if mode == "res" {
 		it.RT, it.RTSrc = resType(it.TypeTxt, it.Desc, it.secRT)

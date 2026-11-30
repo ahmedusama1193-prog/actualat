@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>عقل التكويد</title>
+<link rel="stylesheet" href="/assets/base.css?v=43">
+<link rel="stylesheet" href="/assets/theme.css?v=43">
+<script src="/assets/i18n.js?v=43"></script>
+<script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();</script>
+<style>
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px;overflow:hidden}
+  .box .hd{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;border-bottom:1px solid var(--line)}
+  .box .hd b{font-size:16px;font-weight:700;display:block}
+  .box .hd span.d{color:var(--muted);font-size:13px}
+  .box .bd{padding:16px 22px}
+  h2{font-size:14px;color:var(--muted);font-weight:600;margin:22px 4px 10px}
+  .acc{width:100%}
+  .acc th{color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);font-size:12.5px}
+  .acc td{border-bottom:1px solid var(--line)}
+  .acc tr:last-child td{border-bottom:none}
+  .bar{position:relative;height:8px;background:var(--line);border-radius:6px;overflow:hidden;min-width:90px}
+  .bar i{position:absolute;inset:0 auto 0 0;background:var(--pri);border-radius:6px}
+  html[dir=rtl] .bar i{inset:0 0 0 auto}
+  .pct{font-weight:700;direction:ltr;display:inline-block;min-width:48px}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:150px}
+  .kpi b{font-size:20px;display:block;direction:ltr;text-align:right}
+  html[dir=ltr] .kpi b{text-align:left}
+  .kpi span{color:var(--muted);font-size:12.5px}
+  .frm{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .frm label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}
+  .frm input,.frm select{height:38px;padding:0 10px;background:var(--input);border:1px solid var(--line2);color:var(--ink);font:inherit;border-radius:8px;user-select:text}
+  .frm input:focus,.frm select:focus{border-color:var(--pri);outline:none}
+  .frm .grow{flex:1;min-width:280px}
+  .frm .grow input{width:100%}
+  .res{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px}
+  .rcol h3{margin:0 0 8px;font-size:13.5px;color:var(--muted);font-weight:600}
+  .pick{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}
+  .pick:hover{border-color:var(--pri)}
+  .pick.first{border-color:rgba(var(--pri-rgb),.55);background:var(--soft)}
+  .pick code{direction:ltr;font-weight:700;font-size:13.5px;color:var(--pri)}
+  .pick .lb{flex:1;font-size:13px}
+  .pick .pp{font-weight:700;font-size:12.5px;direction:ltr;min-width:40px;text-align:end}
+  .why{font-size:12px;color:var(--muted);margin:2px 4px 10px}
+  .why div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .msg{font-size:13px;min-height:18px;margin-top:8px}
+  .msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)}
+  .tag{border-radius:10px;padding:2px 8px;font-size:11.5px;white-space:nowrap}
+  .t-removed{background:var(--r);color:var(--bad)} .t-changed{background:var(--y);color:var(--warn)} .t-added{background:var(--okbg);color:var(--ok)}
+  .lib td{border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+  .lib th{color:var(--muted);border-bottom:1px solid var(--line)}
+  .lib input{height:32px;width:130px;direction:ltr;padding:0 8px;background:var(--input);border:1px solid var(--line2);color:var(--ink);border-radius:6px;user-select:text}
+  .lib .lo{color:var(--warn)}
+  .scroll{max-height:460px;overflow:auto}
+  .prog{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+  .prog i{display:block;height:100%;background:var(--pri);width:0;transition:width .4s}
+  .note{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:13px;margin-top:10px}
+  .ul td{border-bottom:1px solid var(--line);font-size:13px}
+  .del{background:none;border:1px solid var(--line2);color:var(--muted);font:inherit;font-size:12px;padding:3px 10px;cursor:pointer;border-radius:6px}
+  .del:hover{color:var(--bad);border-color:var(--bad)}
+  .err{background:var(--r);color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+  <div class="ptitle"><div><h1>عقل التكويد</h1><div class="sub">البرنامج اتعلم التكويد من كل مشاريع PCS ومن تعديلاتك، وبيكوّد بيه المستودعات والمستخلصات والمالية والـ BOQ والموارد</div></div>
+    <span class="pill" id="state"><i></i><span>…</span></span></div>
+  <div class="err" id="err"></div>
+
+  <!-- الحالة والدقة -->
+  <div class="box">
+    <div class="hd"><div><b>البرنامج فاهم إيه، وبيكوّد صح قد إيه</b><span class="d" id="src">…</span></div>
+      <button class="btn sec" id="rt" onclick="retrain()" style="padding:8px 18px">اتدرّب تاني</button></div>
+    <div class="bd">
+      <div class="kpis" id="kpis"></div>
+      <table class="acc"><thead><tr><th>بيكوّد إيه</th><th>صح من أول اقتراح</th><th></th><th>الصح في أول 3</th><th>لما يكون متأكد</th><th>أمثلة اتعلم منها</th></tr></thead><tbody id="heads"></tbody></table>
+      <div class="note">الدقة دي محسوبة على بنود <b>ماشافهاش</b> وهو بيتدرّب (15% من النصوص اتشالت واتجربت عليها). البنود اللي شافها قبل كده بيكوّدها زي ما اتكوّدت.
+        <b>Task Code</b> = البند اللي اتصرف فيه · <b>Cost Code</b> = نوع الصنف نفسه.</div>
+    </div>
+  </div>
+
+  <!-- جرّب وعلّم -->
+  <div class="box">
+    <div class="hd"><div><b>جرّب وعلّم البرنامج</b><span class="d">اكتب أي بند وشوف هيكوّده إزاي. لو غلط، اختار الصح واضغط «علّم البرنامج» — هيفتكره ويتعلم منه</span></div></div>
+    <div class="bd">
+      <form class="frm" onsubmit="predict(event)">
+        <label>النوع<select id="kind">
+          <option value="store">صرف مخازن (خامة)</option>
+          <option value="mat">مورد في مكتبة الموارد</option>
+          <option value="boq">بند BOQ / Price Code</option>
+          <option value="sub">مستخلص مقاول باطن</option>
+          <option value="ind">مصروف غير مباشر (Indirect)</option>
+          <option value="act">مصروف / حساب مالي</option>
+        </select></label>
+        <label class="grow">البند<input id="text" placeholder="مثلاً: سلك كهرباء 4 مم السويدي" autocomplete="off"></label>
+        <label>الوحدة<input id="unit" style="width:90px" autocomplete="off"></label>
+        <button class="btn" id="pb" style="padding:8px 22px;height:38px">كوّد</button>
+      </form>
+      <div class="res hidden" id="res">
+        <div class="rcol" id="colT"><h3>Task Code</h3><div id="rT"></div></div>
+        <div class="rcol" id="colC"><h3>Cost Code</h3><div id="rC"></div></div>
+      </div>
+      <form class="frm hidden" id="teachF" onsubmit="teach(event)" style="margin-top:12px">
+        <label id="lT">Task Code الصح<input id="tT" list="dlT" style="width:150px;direction:ltr" autocomplete="off"></label>
+        <label id="lC">Cost Code الصح<input id="tC" list="dlC" style="width:150px;direction:ltr" autocomplete="off"></label>
+        <button class="btn sec" id="tb" style="padding:8px 18px;height:38px">علّم البرنامج</button>
+        <div class="msg" id="tm"></div>
+      </form>
+      <datalist id="dlT"></datalist><datalist id="dlC"></datalist>
+    </div>
+  </div>
+
+  <h2>البيانات</h2>
+  <!-- مزامنة PCS -->
+  <div class="box">
+    <div class="hd"><div><b>اسحب من PCS</b><span class="d" id="snap">…</span></div></div>
+    <div class="bd">
+      <form class="frm" id="loginF" onsubmit="login(event)">
+        <label>اسم المستخدم على PCS<input id="pu" autocomplete="username"></label>
+        <label>كلمة السر<input id="pp" type="password" autocomplete="current-password"></label>
+        <label class="hidden" id="mfaL">كود التحقق<input id="pc" style="width:120px;direction:ltr" autocomplete="one-time-code"></label>
+        <button class="btn" id="lb" style="padding:8px 22px;height:38px">ادخل واسحب</button>
+      </form>
+      <div class="hidden" id="syncBox"><button class="btn" id="sb" onclick="sync()" style="padding:8px 22px">اسحب كل المشاريع</button>
+        <span class="muted small" id="who"></span></div>
+      <div class="prog hidden" id="prog"><i id="progI"></i></div>
+      <div class="msg" id="sm"></div>
+      <div class="note">قراية بس — البرنامج مابيعدّلش أي حاجة على PCS. كلمة السر مابتتحفظش. بيسحب: الموارد، الـ Price Codes، الـ BOQ، الـ Actual Costs، الـ Indirect، حركات المخازن، وعقود الباطن من كل المشاريع، وبعدها بيتدرّب لوحده.</div>
+    </div>
+  </div>
+
+  <!-- تقرير PCS -->
+  <div class="box">
+    <div class="hd"><div><b>تقرير أكواد PCS</b><span class="d">ملف Excel فيه: السجلات اللي محتاجة تتحدث بعد تغيير المكتبة، السجلات اللي من غير كود ومعاها اقتراح، والأصناف اللي اتصرفت بـ Cost غير كود الصنف</span></div>
+      <button class="btn sec" id="rb" onclick="report()" style="padding:8px 18px">طلّع التقرير</button></div>
+    <div class="bd hidden" id="rbd"><div class="msg ok" id="rm"></div><button class="btn sec" id="rof" onclick="openF()" style="padding:7px 16px">افتح الفولدر</button></div>
+  </div>
+
+  <!-- المكتبة -->
+  <div class="box">
+    <div class="hd"><div><b>مكتبة الأكواد</b><span class="d" id="libd">…</span></div></div>
+    <div class="bd">
+      <form class="frm" onsubmit="libUp(event)">
+        <label>Task Codes الجديدة (xlsx)<input type="file" id="lt" accept=".xlsx" style="height:auto;padding:6px"></label>
+        <label>Cost Codes الجديدة (xlsx)<input type="file" id="lc" accept=".xlsx" style="height:auto;padding:6px"></label>
+        <button class="btn sec" id="lub" style="padding:8px 18px;height:38px">قارن بالمكتبة الحالية</button>
+      </form>
+      <div class="msg" id="lm"></div>
+      <div class="hidden" id="libRes">
+        <div class="kpis" id="libK"></div>
+        <div class="scroll"><table class="lib"><thead><tr><th>الكود</th><th></th><th>كان معناه</th><th>بنود متكوّدة بيه</th><th>يروح على</th><th>الثقة</th><th>معناه الجديد</th></tr></thead><tbody id="libT"></tbody></table></div>
+        <div class="note">راجع الخريطة: كل كود اتشال أو اتغير معناه، البرنامج اقترحله كود جديد من وصفه ومن كل البنود اللي كانت متكوّدة بيه. تقدر تغيّر أي كود قبل الاعتماد.
+          بعد الاعتماد: ذاكرة البرنامج كلها وقواعده بتتنقل للأكواد الجديدة (وبتتعمل نسخة من القديم)، وبيتدرّب تاني، وتقرير أكواد PCS هيطلّعلك كل سجل على PCS محتاج يتحدث.</div>
+        <div style="margin-top:12px"><button class="btn" id="lab" onclick="libApply()" style="padding:8px 22px">اعتمد المكتبة الجديدة</button></div>
+        <datalist id="dlNT"></datalist><datalist id="dlNC"></datalist>
+      </div>
+    </div>
+  </div>
+
+  <!-- اللي اتعلمه -->
+  <div class="box">
+    <div class="hd"><div><b>اللي علّمته للبرنامج</b><span class="d" id="uld">البنود اللي صححتها هنا — بتغلب على أي حاجة تانية</span></div></div>
+    <div class="bd"><div class="scroll" style="max-height:300px"><table class="ul"><tbody id="ul"></tbody></table></div></div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pc=x=>Math.round((x||0)*100)+'%';
+function err(m){ const e=$('err'); e.textContent=m||''; e.style.display=m?'block':'none'; }
+async function api(url,body){ const r=await fetch(url,{method:'POST',body:JSON.stringify(body||{}),headers:{'Content-Type':'application/json'}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||'خطأ'); return j; }
+function say(id,m,ok){ const e=$(id); e.textContent=m; e.className='msg '+(ok?'ok':'bad'); }
+let ST={}, CODES={task:[],cost:[]}, LIB=null, lastPath='';
+const KIND_HEADS={store:['store:t','mat:c'],mat:['','mat:c'],boq:['boq:t',''],sub:['sub:t','sub:c'],ind:['ind:t','ind:c'],act:['act:t','act:c']};
+
+async function status(){
+  try{
+    ST=await (await fetch('/api/brain/status')).json();
+    const s=$('state');
+    s.querySelector('span').textContent=ST.training?'بيتدرّب دلوقتي…':(ST.ready?'جاهز':'بيجهّز…');
+    s.classList.toggle('off',!ST.ready);
+    if(ST.ready){
+      $('src').textContent=`${ST.source||''} · آخر تدريب ${ST.at} (${ST.took})`;
+      $('kpis').innerHTML=[
+        [ST.pcs,'مثال من PCS'],[ST.memory,'من ذاكرة البرنامج (تعديلاتك)'],[ST.user,'علّمتهم انت'],[ST.taskCodes+' / '+ST.costCodes,'أكواد Task / Cost في المكتبة']
+      ].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
+      $('heads').innerHTML=(ST.heads||[]).map(h=>`<tr><td>${esc(h.ar)}</td><td><span class="pct">${h.test?pc(h.acc):'—'}</span></td><td style="width:22%"><div class="bar"><i style="width:${(h.acc||0)*100}%"></i></div></td>
+        <td><span class="pct">${h.test?pc(h.top3):'—'}</span></td><td>${h.test?`<span class="pct">${pc(h.highAcc)}</span> <span class="muted small">في ${pc(h.high)} من البنود</span>`:'—'}</td><td class="n">${h.train}</td></tr>`).join('');
+    }
+    $('snap').textContent=(ST.snapEmbedded?'النسخة اللي جوه البرنامج: ':'آخر سحب: ')+`${ST.snapAt} · ${ST.snapRecs} سجل · ${(ST.snapProjects||[]).join(' · ')}`;
+    $('libd').textContent=(ST.library==='file'?'مكتبة مرفوعة منك':'المكتبة اللي جوه البرنامج')+` · ${ST.taskCodes} Task · ${ST.costCodes} Cost`+(ST.libChanges?` · اتغيرت ${ST.libChanges} مرة`:'');
+    if(ST.pcsLogged){ $('loginF').classList.add('hidden'); $('syncBox').classList.remove('hidden'); $('who').textContent=' داخل باسم '+(ST.pcsUser||''); }
+    if(ST.pcsBusy){ $('prog').classList.remove('hidden'); $('progI').style.width=(100*ST.pcsDone/Math.max(ST.pcsTotal,1))+'%'; say('sm','بيسحب: '+ST.pcsStep,true); $('sb').disabled=true; }
+    else { $('sb').disabled=false; if(!$('prog').classList.contains('hidden')){ $('prog').classList.add('hidden'); if(ST.pcsErr) say('sm',ST.pcsErr); else say('sm','اتسحب واتدرّب ✓',true); } else if(ST.pcsErr) say('sm',ST.pcsErr); }
+    $('rt').disabled=!!ST.training;
+  }catch(e){}
+  setTimeout(status,(ST.training||ST.pcsBusy)?1500:6000);
+}
+async function codes(){ try{ CODES=await (await fetch('/api/brain/codes')).json();
+  $('dlT').innerHTML=CODES.task.map(c=>`<option value="${esc(c.code)}">${esc(c.label)}</option>`).join('');
+  $('dlC').innerHTML=CODES.cost.map(c=>`<option value="${esc(c.code)}">${esc(c.label)}</option>`).join(''); }catch(e){} }
+async function retrain(){ try{ await api('/api/brain/retrain'); setTimeout(status,400); }catch(e){ err(e.message); } }
+
+function pickHTML(list,which){
+  if(!list||!list.length) return '<div class="muted small">مافيش اقتراح</div>';
+  let h='';
+  list.forEach((p,i)=>{
+    h+=`<div class="pick ${i?'':'first'}" data-w="${which}" data-c="${esc(p.code)}"><code>${esc(p.code)}</code><span class="lb">${esc(p.label)}</span><span class="pp">${pc(p.p)}</span></div>`;
+    if(i===0&&p.why&&p.why.length) h+=`<div class="why">${p.src==='exact'?'نفس البند ده اتكوّد كده قبل كده:':'زي البنود دي:'}${p.why.map(w=>`<div>• ${esc(w.x)} <span>(${esc(w.p)})</span></div>`).join('')}</div>`;
+  });
+  return h;
+}
+async function predict(e){ e&&e.preventDefault(); err(''); const t=$('text').value.trim(); if(!t) return;
+  try{ const k=$('kind').value; const j=await api('/api/brain/predict',{kind:k,text:t,unit:$('unit').value});
+    if(!j.ready){ err('البرنامج لسه بيتدرّب — ثواني وجرّب تاني'); return; }
+    const hs=KIND_HEADS[k];
+    $('colT').classList.toggle('hidden',!hs[0]); $('colC').classList.toggle('hidden',!hs[1]);
+    $('lT').classList.toggle('hidden',!hs[0]); $('lC').classList.toggle('hidden',!hs[1]);
+    $('rT').innerHTML=pickHTML(j.task,'t'); $('rC').innerHTML=pickHTML(j.cost,'c');
+    $('tT').value=(j.task&&j.task[0])?j.task[0].code:''; $('tC').value=(j.cost&&j.cost[0])?j.cost[0].code:'';
+    $('res').classList.remove('hidden'); $('teachF').classList.remove('hidden'); $('tm').textContent='';
+    document.querySelectorAll('.pick').forEach(p=>p.onclick=()=>{ (p.dataset.w==='t'?$('tT'):$('tC')).value=p.dataset.c; });
+  }catch(x){ err(x.message); } }
+async function teach(e){ e.preventDefault(); const k=$('kind').value, hs=KIND_HEADS[k];
+  try{ const j=await api('/api/brain/teach',{kind:k,text:$('text').value,unit:$('unit').value,task:hs[0]?$('tT').value:'',cost:hs[1]?$('tC').value:''});
+    say('tm','اتعلّمه ✓ — بيتدرّب في الخلفية',true); loadUser(); setTimeout(status,500); }catch(x){ say('tm',x.message); } }
+
+let CH='';
+async function login(e){ e.preventDefault(); const b=$('lb'); b.disabled=true; say('sm','بيدخل…',true);
+  try{ const j=CH?await api('/api/pcs/login',{challenge:CH,code:$('pc').value}):await api('/api/pcs/login',{username:$('pu').value,password:$('pp').value});
+    if(j.mfa){ CH=j.challenge; $('mfaL').classList.remove('hidden'); $('pc').focus(); say('sm','PCS طالب كود التحقق',true); }
+    else { CH=''; $('pp').value=''; say('sm','دخلت ✓',true); await sync(); }
+  }catch(x){ say('sm',x.message); } finally{ b.disabled=false; } }
+async function sync(){ try{ await api('/api/pcs/sync'); $('prog').classList.remove('hidden'); $('loginF').classList.add('hidden'); $('syncBox').classList.remove('hidden'); setTimeout(status,600); }catch(x){ say('sm',x.message); } }
+
+async function report(){ const b=$('rb'); b.disabled=true; b.textContent='بيجهّز…';
+  try{ const j=await api('/api/pcs/report'); if(j.path){ lastPath=j.path; $('rbd').classList.remove('hidden'); $('rm').textContent=`اتحفظ: محتاج تحديث ${j.update} · ناقص كود ${j.missing} · صرف بكود غير الصنف ${j.conflicts}`; } }
+  catch(x){ err(x.message); } finally{ b.disabled=false; b.textContent='طلّع التقرير'; } }
+async function openF(){ if(lastPath) try{ await api('/api/open-folder',{path:lastPath}); }catch(e){ err(e.message); } }
+
+async function libUp(e){ e.preventDefault(); const fd=new FormData(); if($('lt').files[0]) fd.append('task',$('lt').files[0]); if($('lc').files[0]) fd.append('cost',$('lc').files[0]);
+  const b=$('lub'); b.disabled=true; say('lm','بيقارن ويجهّز الخريطة…',true);
+  try{ const r=await fetch('/api/library/upload',{method:'POST',body:fd}); const j=await r.json(); if(!r.ok) throw new Error(j.error||'خطأ');
+    LIB=j; $('lm').textContent=''; drawLib(); }catch(x){ say('lm',x.message); } finally{ b.disabled=false; } }
+function drawLib(){
+  const sm=(k,s)=>s?`<div class="kpi"><b>${(s.removed||0)+(s.changed||0)}</b><span>${k}: اتشال/اتغير معناه — ${s.added||0} جديد · ${s.same||0} زي ما هو</span></div>`:'';
+  $('libK').innerHTML=sm('Task',LIB.taskSum)+sm('Cost',LIB.costSum);
+  $('dlNT').innerHTML=(LIB.taskOpts||[]).map(c=>`<option value="${esc(c.code)}">${esc(c.label)}</option>`).join('');
+  $('dlNC').innerHTML=(LIB.costOpts||[]).map(c=>`<option value="${esc(c.code)}">${esc(c.label)}</option>`).join('');
+  const rows=[]; const lbl={removed:'اتشال',changed:'اتغير معناه',added:'جديد'};
+  for(const [w,list] of [['t',LIB.task||[]],['c',LIB.cost||[]]]) for(const ch of list){ if(ch.kind==='same') continue;
+    const mv=ch.kind!=='added';
+    rows.push(`<tr><td><code>${esc(ch.code)}</code> <span class="muted small">${w==='t'?'Task':'Cost'}</span></td><td><span class="tag t-${ch.kind}">${lbl[ch.kind]}</span></td><td>${esc(ch.old||'')}</td><td class="n">${mv?ch.items:''}</td>
+      <td>${mv?`<input data-w="${w}" data-c="${esc(ch.code)}" value="${esc(ch.to||'')}" list="${w==='t'?'dlNT':'dlNC'}">`:''}</td>
+      <td class="${ch.conf&&ch.conf<0.5?'lo':''}">${mv&&ch.to?pc(ch.conf):''}</td><td>${esc(ch.kind==='added'?ch.new:(ch.toLabel||''))}${ch.kind==='changed'?`<div class="muted small">الكود نفسه بقى: ${esc(ch.new)}</div>`:''}</td></tr>`); }
+  $('libT').innerHTML=rows.join('')||'<tr><td class="muted">مفيش تغيير في المعنى — الأكواد زي ما هي</td></tr>';
+  $('libRes').classList.remove('hidden');
+}
+async function libApply(){ if(!LIB) return; if(!confirm('تعتمد المكتبة الجديدة وتنقل كل الذاكرة للأكواد الجديدة؟ (بتتعمل نسخة من القديم)')) return;
+  const m={t:{},c:{}}; document.querySelectorAll('#libT input').forEach(i=>{ m[i.dataset.w][i.dataset.c]=i.value.trim(); });
+  try{ const j=await api('/api/library/apply',{task:m.t,cost:m.c}); say('lm',`اتعتمدت ✓ — ${j.task} Task و ${j.cost} Cost اتنقلوا. طلّع «تقرير أكواد PCS» عشان تشوف السجلات اللي محتاجة تتحدث على PCS.`,true);
+    $('libRes').classList.add('hidden'); LIB=null; codes(); setTimeout(status,500); }catch(x){ say('lm',x.message); } }
+
+const KN={store:'صرف مخازن',mat:'مورد',boq:'BOQ',sub:'مستخلص',ind:'Indirect',act:'مالية'};
+async function loadUser(){ try{ const j=await (await fetch('/api/brain/user')).json(); const it=j.items||[];
+  $('ul').innerHTML=it.length?it.map((e,i)=>`<tr><td>${esc(KN[e.f]||e.f)}</td><td>${esc(e.x)}</td><td><code>${esc(e.t||'')}</code></td><td><code>${esc(e.c||'')}</code></td><td><button class="del" data-i="${i}">شيل</button></td></tr>`).join(''):'<tr><td class="muted">لسه ماعلّمتوش حاجة من هنا</td></tr>';
+  document.querySelectorAll('#ul .del').forEach(b=>b.onclick=async()=>{ await api('/api/brain/user',{remove:[+b.dataset.i]}); loadUser(); setTimeout(status,500); });
+}catch(e){} }
+status(); codes(); loadUser();
+</script>
+</body>
+</html>

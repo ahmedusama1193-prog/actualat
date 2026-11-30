@@ -48,6 +48,9 @@ var welcomeHTML []byte
 //go:embed web_coding.html
 var codingHTML []byte
 
+//go:embed web_brain.html
+var brainHTML []byte
+
 // startPath: البرنامج بيفتح دايمًا على شاشة البداية (فيها الدخول)
 func startPath() string { return "/welcome.html" }
 
@@ -343,6 +346,7 @@ func startServerOn(addr string) (string, error) {
 	registerFinance(mux)
 	registerCoding(mux)
 	registerGLIPC(mux)
+	registerBrain(mux)
 	registerHistory(mux)
 	sub, _ := fs.Sub(webFS, "assets/web")
 	files := http.StripPrefix("/assets/", http.FileServer(http.FS(sub)))

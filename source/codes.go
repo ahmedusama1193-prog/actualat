@@ -316,6 +316,9 @@ func (cl *CodeLists) suggestTask(taskDesc, wpName, trade string) Pick {
 			return Pick{c, "rule", 1}
 		}
 	}
+	if b, bs := brainBest("sub:t", strings.TrimSpace(taskDesc+" "+trade+" "+wpName), "", "Subcontractor"); b != "" && cl.byT[b] != nil && bs >= 0.45 {
+		return Pick{b, "brain", bs}
+	}
 	v := tokens(taskDesc + " " + trade)
 	best, bs := "", 0.0
 	for _, c := range cl.Task {
@@ -326,6 +329,9 @@ func (cl *CodeLists) suggestTask(taskDesc, wpName, trade string) Pick {
 		if s > bs {
 			best, bs = c.Code, s
 		}
+	}
+	if b, s := brainBest("sub:t", strings.TrimSpace(taskDesc+" "+trade+" "+wpName), "", "Subcontractor"); b != "" && cl.byT[b] != nil && (s >= bs || bs < 0.2) {
+		return Pick{b, "brain", s}
 	}
 	if bs < 0.08 {
 		return Pick{"", "none", 0}
@@ -365,6 +371,10 @@ func (cl *CodeLists) suggestCost(task, key, text string) Pick {
 	}
 	if c, ok := seedCost[task]; ok && cl.byC[c] != nil {
 		return Pick{c, "rule", 1}
+	}
+	// عقل التكويد (مستخلصات المقاولين في كل مشاريع PCS)
+	if b, bs := brainBest("sub:c", text, "", "Subcontractor"); b != "" && cl.byC[b] != nil && bs >= 0.4 {
+		return Pick{b, "brain", bs}
 	}
 	// أقرب Cost Code من نوع Subcontractor في نفس الـ Work Package
 	wp := ""

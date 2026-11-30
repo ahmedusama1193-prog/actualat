@@ -276,7 +276,13 @@ func (cl *CodeLists) finAccount(key, name string) (string, string, string) {
 	if s, ok := finSeed[key]; ok {
 		return s.task, s.cost, "rule"
 	}
-	// مالوش قاعدة: أقرب Task / Cost باسم الحساب
+	// مالوش قاعدة: عقل التكويد (اتعلم من الـ Actuals والـ Indirect في PCS)
+	if bt, bts := brainBest("act:t", name, "", ""); bt != "" && bts >= 0.5 {
+		if bc, bcs := brainBest("act:c", name, "", ""); bc != "" && bcs >= 0.5 && cl.byT[bt] != nil && cl.byC[bc] != nil {
+			return bt, bc, "suggest"
+		}
+	}
+	// أقرب Task / Cost باسم الحساب
 	t, ts := cl.nearestCode(cl.Task, name)
 	c, cs := cl.nearestCode(cl.Cost, name)
 	if ts >= 0.34 && cs >= 0.34 {

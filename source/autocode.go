@@ -210,7 +210,7 @@ var taskDefaultCost = map[string]string{
 	"2-002-010": "2-002-012", "2-004-003": "2-004-005", "2-004-004": "2-004-006",
 }
 
-const (
+var (
 	fallbackTask = "2-004-003" // معدات صغيرة وأدوات موقع
 	fallbackCost = "2-002-014" // مستلزمات وأدوات موقع عامة
 )
@@ -399,6 +399,12 @@ func (a *autoCoder) code(x *sRow) (Pick, Pick) {
 	if v, ok := a.sheetBy[x.key]; ok {
 		return ret(v[0], v[1], "sheet", 1)
 	}
+	// 2ب. عقل التكويد (اتعلم من كل مشاريع PCS + ذاكرتك): Task = اتصرف فين، Cost = الصنف إيه
+	bt, bts := brainBest("store:t", text+" "+x.Section, x.Unit, "")
+	bc, bcs := brainBest("mat:c", text, x.Unit, "")
+	if bt != "" && bc != "" && bts >= 0.6 && bcs >= 0.6 && a.valid(bt, bc) {
+		return Pick{bt, "brain", bts}, Pick{bc, "brain", bcs}
+	}
 	// 3. معروف
 	if x.Code != "" {
 		if k, ok := knownByCode[normAr(x.Code)]; ok && a.valid(k.T, k.K) {
@@ -433,6 +439,16 @@ func (a *autoCoder) code(x *sRow) (Pick, Pick) {
 	// 5ب. اسم شبيه بنسبة أقل
 	if t, c, sc := a.s.nearest(text); sc >= 0.34 && a.valid(t, c) {
 		return ret(t, c, "similar", sc)
+	}
+	// 6ب. عقل التكويد بثقة أقل — أحسن من القسم وقايمة PCS
+	if bt != "" && bc != "" && a.valid(bt, bc) {
+		t, c := bt, bc
+		if secT != "" && bts < 0.45 {
+			t = secT
+		}
+		if a.valid(t, c) {
+			return Pick{t, "brain", bts}, Pick{c, "brain", bcs}
+		}
 	}
 	// 7. القسم (Task) + أقرب Cost مواد من قايمة PCS
 	if secT != "" {
@@ -546,6 +562,8 @@ func autoSrcLabel(src string) string {
 		return "افتراضي — راجعه"
 	case "user":
 		return "اخترته انت"
+	case "brain":
+		return "عقل التكويد"
 	}
 	return src
 }
