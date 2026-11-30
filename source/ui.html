@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>اكشوالات · Actualat</title>
 <link rel="icon" href="/assets/favicon.png">
-<link rel="stylesheet" href="/assets/base.css?v=45">
-<link rel="stylesheet" href="/assets/theme.css?v=45">
+<link rel="stylesheet" href="/assets/base.css?v=46">
+<link rel="stylesheet" href="/assets/theme.css?v=46">
 <script>window.__lang='ar';</script>
-<script src="/assets/i18n.js?v=45"></script>
+<script src="/assets/i18n.js?v=46"></script>
 <style>
   html,body{height:100%;overflow:hidden}
   body{display:flex;flex-direction:column;padding:0;background:var(--bg)}
@@ -44,6 +44,17 @@
   /* المحتوى */
   .mainp{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
   .frames{flex:1;position:relative}
+  .updm{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;backdrop-filter:blur(2px)}
+  .updc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px 34px;width:min(460px,92vw);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .updi{width:58px;height:58px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:30px;background:var(--soft);color:var(--pri)}
+  .updc h2{margin:0 0 4px;font-size:21px;color:var(--ink)}
+  .updv{color:var(--pri);font-weight:700;font-size:15px}
+  .updn{color:var(--muted);font-size:13.5px;margin:10px 0 18px;line-height:1.7}
+  .updb{display:flex;gap:10px;justify-content:center}
+  .updb button{font:inherit;font-size:15px;border-radius:10px;padding:10px 26px;cursor:pointer;border:1px solid var(--line2)}
+  .ub1{background:var(--pri);color:var(--on-pri);border-color:var(--pri)!important;font-weight:700}
+  .ub2{background:transparent;color:var(--ink)}
+  .updf{color:var(--muted);font-size:12px;margin-top:14px}
   .frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
   .status{display:flex;align-items:center;gap:18px;border-top:1px solid var(--line2);padding:9px 22px;color:var(--muted);font-size:12.5px;background:var(--bg)}
   .status .path{display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0;background:none;border:none;color:inherit;font:inherit;padding:0}
@@ -142,7 +153,15 @@ async function toggleLang(){
 function showUpdate(u){
   upd=u; $('upcard').classList.add('new'); $('upT').textContent=I18N.t('تحديث جديد')+' '+u.version+' — '+I18N.t('اضغط');
   $('upcard').title=u.notes||'';
+  // رسالة في نص الشاشة — لكل المستخدمين (مرة لكل إصدار، وبترجع تاني بعد ساعتين لو اخترت «بعدين»)
+  let later=0; try{ later=+(localStorage.getItem('updLater:'+u.version)||0); }catch(e){}
+  if(Date.now()-later < 2*3600*1000) return;
+  $('updV').textContent=I18N.t('من')+' '+(S.version||u.current||'')+' '+I18N.t('لـ')+' '+u.version;
+  $('updN').textContent=u.notes||'';
+  $('updM').classList.remove('hidden');
 }
+function updNow(){ $('updM').classList.add('hidden'); doUpdate(); }
+function updLater(){ $('updM').classList.add('hidden'); try{ if(upd) localStorage.setItem('updLater:'+upd.version,String(Date.now())); }catch(e){} }
 function setConn(ok){ $('conn').classList.toggle('off',!ok); $('connT').textContent=ok?'متصل بالتحديثات':'من غير نت — البرنامج شغال عادي'; }
 async function upClick(){
   if(upd) return doUpdate();
@@ -168,7 +187,18 @@ async function openData(){ try{ await fetch('/api/open-folder',{method:'POST',bo
   window.__lang=null; applySettings(S);
   const h=location.hash.slice(1); nav(['dash','ana','store','ipc','fin','cod','brain','hist','set'].includes(h)?h:'dash');
   checkUpd();
+  setInterval(()=>{ if(!upd) checkUpd(); else showUpdate(upd); }, 30*60*1000); // كل نص ساعة
 })();
 </script>
+<div class="updm hidden" id="updM" role="dialog" aria-modal="true">
+  <div class="updc">
+    <div class="updi">⟳</div>
+    <h2 id="updH">فيه تحديث جديد</h2>
+    <div class="updv" id="updV"></div>
+    <div class="updn" id="updN"></div>
+    <div class="updb"><button class="ub1" onclick="updNow()">حدّث دلوقتي</button><button class="ub2" onclick="updLater()">بعدين</button></div>
+    <div class="updf">البرنامج هيقفل ويفتح تاني لوحده في ثواني — شغلك المحفوظ زي ما هو</div>
+  </div>
+</div>
 </body>
 </html>
