@@ -153,6 +153,10 @@ func hBrainPredict(w http.ResponseWriter, r *http.Request) {
 			x := map[string]interface{}{"code": p.Code, "p": p.P, "src": p.Src, "label": lab}
 			if j == 0 {
 				x["why"] = brExplain(fam[h], q.Text, p.Code, i == 0)
+				x["judge"] = judgeCodeX(q.Text, q.Unit, p.Code, i == 0, i == 1)
+				if ce := catOf(p.Code, i == 0); ce != nil {
+					x["cat"] = ce
+				}
 			}
 			arr = append(arr, x)
 		}
@@ -161,6 +165,16 @@ func hBrainPredict(w http.ResponseWriter, r *http.Request) {
 		} else {
 			res["cost"] = arr
 		}
+	}
+	tc, cc := "", ""
+	if a, ok := res["task"].([]map[string]interface{}); ok && len(a) > 0 {
+		tc, _ = a[0]["code"].(string)
+	}
+	if a, ok := res["cost"].([]map[string]interface{}); ok && len(a) > 0 {
+		cc, _ = a[0]["code"].(string)
+	}
+	if tc != "" && cc != "" {
+		res["pair"] = judgePair(q.Text, q.Unit, tc, cc)
 	}
 	bJSON(w, res)
 }
@@ -434,6 +448,9 @@ func hPCSReport(w http.ResponseWriter, r *http.Request) {
 			cco, cp = brainBest(ch, rc.X, rc.U, typ)
 		}
 		k := rc.Proj + "|" + rc.Table + "|" + rc.ID
+		if rc.ID == "" {
+			k += "|" + rc.Ref + "|" + brNorm(rc.X)
+		}
 		if seen[k] {
 			continue
 		}
@@ -481,7 +498,84 @@ func hPCSReport(w http.ResponseWriter, r *http.Request) {
 		row++
 	}
 	filt(sh3, 6, row-1)
-	// 4) الملخص
+	// 4) مخالف للتعريف — رأي الحَكَم (المعايير والكتالوج) على أكواد PCS نفسها
+	sh4 := "مخالف للتعريف"
+	sheet(sh4, []string{"المشروع", "الجدول", "المرجع", "البند", "Task على PCS", "Cost على PCS", "الحكم", "السبب", "المقترح", "ID في PCS"}, []float64{16, 16, 14, 50, 12, 12, 14, 60, 34, 38})
+	row = 2
+	bad := 0
+	seen4 := map[string]bool{}
+	for _, rc := range s.Recs {
+		var j judgeRes
+		switch rc.Table {
+		case "resource_list":
+			if rc.C == "" {
+				continue
+			}
+			j = judgeCodeX(rc.X, rc.U, rc.C, false, true)
+		case "boq", "price_list", "subcontracts":
+			if rc.T == "" {
+				continue
+			}
+			j = judgeCode(rc.X, rc.U, rc.T, true)
+		case "warehouse_transactions":
+			if rc.K == "Issue" {
+				j = judgePair(rc.X, "", rc.T, rc.C)
+			} else if rc.C != "" {
+				j = judgeCodeX(rc.X, rc.U, rc.C, false, true)
+			}
+		default:
+			if rc.T == "" && rc.C == "" {
+				continue
+			}
+			j = judgePair(rc.X, "", rc.T, rc.C)
+		}
+		if j.Verdict == "ok" || j.Verdict == "" {
+			continue
+		}
+		k := rc.Proj + "|" + rc.Table + "|" + brNorm(rc.X) + "|" + rc.T + "|" + rc.C
+		if seen4[k] {
+			continue
+		}
+		seen4[k] = true
+		sug := ""
+		if j.Suggest != "" {
+			sug = j.Suggest + "  " + cc(j.Suggest)
+		} else {
+			th, ch := pcsHeads(rc)
+			for _, hh := range []string{ch, th} {
+				if hh == "" {
+					continue
+				}
+				isT := strings.HasSuffix(hh, ":t")
+				for _, p := range brainPredict(hh, rc.X, rc.U, "") {
+					cur := rc.C
+					if isT {
+						cur = rc.T
+					}
+					if p.Code != cur && judgeCode(rc.X, rc.U, p.Code, isT).Verdict == "ok" {
+						if isT {
+							sug = "Task " + p.Code + "  " + tl(p.Code)
+						} else {
+							sug = "Cost " + p.Code + "  " + cc(p.Code)
+						}
+						break
+					}
+				}
+				if sug != "" {
+					break
+				}
+			}
+		}
+		put(sh4, row, []interface{}{rc.Proj, pcsTableAR[rc.Table], rc.Ref, rc.X, rc.T, rc.C, verdictAR[j.Verdict], strings.Join(j.Why, " · "), sug, rc.ID})
+		if j.Verdict == "wrong" {
+			c, _ := excelize.CoordinatesToCellName(7, row)
+			f.SetCellStyle(sh4, c, c, low)
+		}
+		row++
+		bad++
+	}
+	filt(sh4, 10, row-1)
+	// 5) الملخص
 	f.SetSheetView(sh0, 0, &excelize.ViewOptions{RightToLeft: boolPtr(true)})
 	f.SetColWidth(sh0, "A", "A", 46)
 	f.SetColWidth(sh0, "B", "B", 60)
@@ -493,6 +587,7 @@ func hPCSReport(w http.ResponseWriter, r *http.Request) {
 		{"محتاج تحديث بعد تغيير المكتبة", upd},
 		{"ناقص كود (ومعاه اقتراح)", miss},
 		{"أصناف اتصرفت بكود غير كود الصنف", len(q.Conflicts)},
+		{"أكواد على PCS مخالفة للتعريف أو محتاجة مراجعة", bad},
 		{"", ""},
 		{"ملاحظة", "Task Code = البند اللي اتصرف فيه، Cost Code = نوع الصنف نفسه. الاقتراحات الملونة برتقالي ثقتها أقل من 60% — راجعها."},
 		{"ملاحظة", "البرنامج مابيكتبش على PCS: التعديل بيتعمل منك على PCS بالـ ID اللي في كل سطر."},
@@ -527,7 +622,89 @@ func hPCSReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setSetting("lastDir", filepath.Dir(p))
-	bJSON(w, map[string]interface{}{"path": p, "update": upd, "missing": miss, "conflicts": len(q.Conflicts)})
+	bJSON(w, map[string]interface{}{"path": p, "update": upd, "missing": miss, "conflicts": len(q.Conflicts), "judged": bad})
+}
+
+// كتالوج الأكواد (Excel): كل كود + تعريفه + المعايير + نطاقه
+func hCatalogExport(w http.ResponseWriter, r *http.Request) {
+	cl, _ := loadCodeListsCached()
+	f := excelize.NewFile()
+	defer f.Close()
+	hd, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Color: "FFFFFF", Family: "Arial"}, Fill: excelize.Fill{Type: "pattern", Color: []string{"2F5D50"}, Pattern: 1}, Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true}})
+	body, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Arial", Size: 10}, Alignment: &excelize.Alignment{Vertical: "top", WrapText: true}})
+	heads := []string{"الكود", "Work Package", "الوصف (EN)", "الوصف (AR)", "الوحدة / نوع المورد", "النطاق (يشمل)", "مايشملش", "مفردات الموقع", "MasterFormat 2018", "UNIFORMAT II", "NRM2 Work Section"}
+	widths := []float64{12, 22, 34, 34, 16, 40, 22, 50, 22, 16, 12}
+	do := func(name string, list []*Code, task bool) {
+		if name == "Task Codes" {
+			f.SetSheetName("Sheet1", name)
+		} else {
+			f.NewSheet(name)
+		}
+		f.SetSheetView(name, 0, &excelize.ViewOptions{RightToLeft: boolPtr(true)})
+		for i, h := range heads {
+			c, _ := excelize.CoordinatesToCellName(i+1, 1)
+			f.SetCellValue(name, c, h)
+			col, _ := excelize.ColumnNumberToName(i + 1)
+			f.SetColWidth(name, col, col, widths[i])
+		}
+		f.SetCellStyle(name, "A1", "K1", hd)
+		f.SetPanes(name, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
+		for i, c := range list {
+			ce := catOf(c.Code, task)
+			voc := costVocab[c.Code]
+			ut := c.Type
+			if task {
+				voc, ut = taskVocab[c.Code], c.Unit
+			}
+			vals := []interface{}{c.Code, c.WP + " " + c.WPN, c.EN, c.AR, ut, "", "", voc, "", "", ""}
+			if ce != nil {
+				vals[5], vals[6] = ce.Note, strings.Join(ce.Excl, "، ")
+				vals[8], vals[9], vals[10] = strings.Join(ce.MF, " · "), strings.Join(ce.UNI, " · "), strings.Join(ce.NRM, " · ")
+			}
+			for k, v := range vals {
+				cc, _ := excelize.CoordinatesToCellName(k+1, i+2)
+				f.SetCellValue(name, cc, v)
+			}
+			a, _ := excelize.CoordinatesToCellName(1, i+2)
+			b, _ := excelize.CoordinatesToCellName(len(vals), i+2)
+			f.SetCellStyle(name, a, b, body)
+		}
+		b, _ := excelize.CoordinatesToCellName(len(heads), len(list)+1)
+		f.AutoFilter(name, "A1:"+b, nil)
+	}
+	do("Task Codes", cl.Task, true)
+	do("Cost Codes", cl.Cost, false)
+	f.NewSheet("المراجع")
+	f.SetSheetView("المراجع", 0, &excelize.ViewOptions{RightToLeft: boolPtr(true)})
+	f.SetColWidth("المراجع", "A", "A", 24)
+	f.SetColWidth("المراجع", "B", "B", 90)
+	refs := [][2]string{
+		{"CSI MasterFormat 2018", "تصنيف أقسام الأعمال (Work Results) — 50 قسم. الـ Task مربوط بالأقسام اللي بتوصف نفس الشغل."},
+		{"ASTM E1557 UNIFORMAT II", "تصنيف عناصر المبنى (المستوى 3): A Substructure، B Shell، C Interiors، D Services، E Equipment، F Special/Demolition، G Sitework، Z General Requirements."},
+		{"RICS NRM2", "قواعد القياس التفصيلي — 41 Work Section (1 Preliminaries … 41 Builder's work in connection)."},
+		{"AACE (عناصر التكلفة)", "نوع المورد: Material / Labor / Equipment / Subcontractor / Overhead / Financial — الـ Cost Code بيوصف نوع المورد (CBS)، والـ Task بيوصف الشغل (WBS)."},
+		{"قاعدة اكشوالات", "Task = البند اللي اتصرف فيه · Cost = الصنف نفسه. الكتالوج ده بيستخدمه «الحَكَم» عشان يراجع أي كود (من PCS أو من البرنامج)."},
+	}
+	for i, x := range refs {
+		f.SetCellValue("المراجع", fmt.Sprintf("A%d", i+1), x[0])
+		f.SetCellValue("المراجع", fmt.Sprintf("B%d", i+1), x[1])
+	}
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		bErr(w, err.Error())
+		return
+	}
+	p, err := saveDialog("Actualat_Code_Catalog.xlsx")
+	if err != nil || p == "" {
+		bJSON(w, map[string]string{})
+		return
+	}
+	if err := os.WriteFile(p, buf.Bytes(), 0o644); err != nil {
+		bErr(w, "مقدرتش أحفظ الملف — لو مفتوح في Excel اقفله وجرّب تاني")
+		return
+	}
+	setSetting("lastDir", filepath.Dir(p))
+	bJSON(w, map[string]interface{}{"path": p})
 }
 
 func hBrainCodes(w http.ResponseWriter, r *http.Request) {
@@ -556,6 +733,7 @@ func registerBrain(mux *http.ServeMux) {
 	mux.HandleFunc("/api/brain/user", bSafe(hBrainUser))
 	mux.HandleFunc("/api/brain/retrain", bSafe(hBrainRetrain))
 	mux.HandleFunc("/api/brain/codes", bSafe(hBrainCodes))
+	mux.HandleFunc("/api/brain/catalog", bSafe(hCatalogExport))
 	mux.HandleFunc("/api/pcs/login", bSafe(hPCSLogin))
 	mux.HandleFunc("/api/pcs/sync", bSafe(hPCSSync))
 	mux.HandleFunc("/api/pcs/report", bSafe(hPCSReport))

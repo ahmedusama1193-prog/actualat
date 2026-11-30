@@ -29,6 +29,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o Actualat.exe .
 | `coding.go` + `coding_rules.go` + `web_coding.html` | Coding: تكويد BOQ (CSI MasterFormat 2018 + Task) و Resource List (Cost + CSI) — القواعد في `coding_rules.go`، والتعديلات في `coding_memory.json` |
 | `brain.go` + `brain_vocab.go` + `brain_api.go` + `web_brain.html` | **عقل التكويد** (2.28): نموذج بيتعلم Task/Cost من PCS + الذاكرة + مفردات الموقع، 9 رؤوس (`mat:c` `store:t` `boq:t` `sub:t/c` `ind:t/c` `act:t/c`)، بيتدرّب في الخلفية ويتعاد لما ملفات الذاكرة تتغير. اللي أحمد بيعلّمه في `brain_user.json`، والدقة في `brain_stats.json` |
 | `pcs_sync.go` + `assets/pcs_snapshot.json.gz` | مزامنة PCS (قراية بس، `/api/data` بجلسة أحمد) ← `pcs_snapshot.json.gz` في فولدر البيانات؛ النسخة اللي جوه البرنامج من 29-11-2026. تقرير أكواد PCS |
+| `code_catalog.go` + `code_judge.go` | **كتالوج الأكواد والحَكَم** (2.29): كل كود ↔ MasterFormat 2018 / UNIFORMAT II / NRM2 / نوع AACE + النطاق، والحَكَم (`judgeCode` / `judgePair` / نموذج التعريفات `defOpinion`) — بيقلل وزن أمثلة PCS المخالفة ويراجع الاقتراحات والتقرير |
 | `codes_library.go` | تغيير مكتبة الأكواد: مقارنة + اقتراح الكود الجديد + نقل الذاكرة والقواعد (`codes_maps.json`) |
 | `brain_eval_test.go` / `brain_flow_test.go` | اختبار الدقة (`BRAIN_EVAL=1 go test -run TestBrainEval`) والشغل كله (`BRAIN_FLOW=1`) |
 | `ipc_monthly.go` | المستخلصات شهر بشهر (ملف لكل شهر + مراجعة مجمّعة) |

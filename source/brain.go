@@ -71,6 +71,8 @@ var brHeads = []struct {
 
 // ------------------------------------------------------------------ الكلمات والمميزات
 
+var reSupplyInstall = regexp.MustCompile(`(توريد|تورد)\s*(و|&|and)?\s*(ال)?(تركيب|تنفيذ|تصنيع)|supply\s*(and|&|,)?\s*(install|fix|erect)`)
+
 var brPunct = regexp.MustCompile(`[()\[\]/\\\-_,،.:;"'×*+#&%!?{}<>=|~]`)
 var brNum = regexp.MustCompile(`^[\d.]+$`)
 
@@ -129,12 +131,13 @@ func brTextType(t string) string {
 	if has("مقاول", "باطن", "subcontract") {
 		return "Subcontractor"
 	}
-	sup := has("توريد", "تورد", "supply")
-	ins := has("تركيب", "تنفيذ", "install", "مصنعي")
-	if sup && ins {
+	// «توريد وتركيب» / «توريد وتنفيذ» كعبارة = مقاول باطن؛ «توريد صلايب لزوم تركيب» = مواد
+	if reSupplyInstall.MatchString(n) {
 		return "Subcontractor"
 	}
-	if ins {
+	sup := has("توريد", "تورد", "supply")
+	ins := has("تركيب", "تنفيذ", "install", "مصنعي")
+	if ins && !sup {
 		return "Labor"
 	}
 	if has("ايجار", "rent", "معده", "معدات") {
@@ -502,6 +505,20 @@ func brainPredict(head, text, unit, typ string) []brPick {
 		}
 	}
 	ps := m.predict(text, unit, typ, allowed, true)
+	// الحَكَم: اقتراح مخالف للتعريف بينزل تحت لو فيه بديل سليم
+	if len(ps) > 1 && ps[0].Src != "exact" {
+		if r := judgeCode(text, unit, mapCodeSince(ps[0].Code, isT, since), isT); r.Verdict == "wrong" {
+			for i := 1; i < len(ps) && i < 3; i++ {
+				if judgeCode(text, unit, mapCodeSince(ps[i].Code, isT, since), isT).Verdict != "wrong" {
+					p0 := ps[0].P
+					ps[0], ps[i] = ps[i], ps[0]
+					ps[0].P, ps[i].P = math.Min(p0, 0.6), ps[i].P*0.3
+					ps[0].Src = "judge"
+					break
+				}
+			}
+		}
+	}
 	// لو المكتبة اتغيرت والعقل لسه بيتدرّب: الأكواد تتنقل للجديدة
 	for i := range ps {
 		ps[i].Code = mapCodeSince(ps[i].Code, isT, since)
@@ -771,6 +788,9 @@ func brBuild(all []*brEx, cl *CodeLists, head string) brHeadData {
 		if e.S == "user" {
 			w *= 2
 		}
+		if e.S == "pcs" {
+			w *= brJudgeWeight(e, spec.Tgt == "t")
+		}
 		n := ""
 		if (e.F == spec.Fam || e.S != "pcs") && e.S != "vocab" {
 			n = brNorm(e.X)
@@ -791,6 +811,32 @@ func brBuild(all []*brEx, cl *CodeLists, head string) brHeadData {
 		}
 	}
 	return hd
+}
+
+// بيانات PCS اللي الحَكَم شايفها مخالفة للتعريف وزنها بيقل — عشان البرنامج مايتعلمش الغلط
+var (
+	brJW   sync.Map // key -> float64
+)
+
+func brJudgeWeight(e *brEx, task bool) float64 {
+	code := e.C
+	if task {
+		code = e.T
+	}
+	k := e.F + "|" + e.X + "|" + code
+	if v, ok := brJW.Load(k); ok {
+		return v.(float64)
+	}
+	w := 1.0
+	r := judgeCodeX(e.X, e.U, code, task, !task && e.F == "mat")
+	switch r.Verdict {
+	case "wrong":
+		w = 0.15
+	case "review":
+		w = 0.6
+	}
+	brJW.Store(k, w)
+	return w
 }
 
 // تدريب رأس: اختبار على 15% من النصوص (ماشافهاش) عشان الدقة والمعايرة، وبعدين تدريب على الكل

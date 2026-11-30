@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>عقل التكويد</title>
-<link rel="stylesheet" href="/assets/base.css?v=43">
-<link rel="stylesheet" href="/assets/theme.css?v=43">
-<script src="/assets/i18n.js?v=43"></script>
+<link rel="stylesheet" href="/assets/base.css?v=44">
+<link rel="stylesheet" href="/assets/theme.css?v=44">
+<script src="/assets/i18n.js?v=44"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();</script>
 <style>
   .box{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px;overflow:hidden}
@@ -13,6 +13,7 @@
   .box .hd b{font-size:16px;font-weight:700;display:block}
   .box .hd span.d{color:var(--muted);font-size:13px}
   .box .bd{padding:16px 22px}
+  .box .hd .btn{white-space:nowrap;flex-shrink:0}
   h2{font-size:14px;color:var(--muted);font-weight:600;margin:22px 4px 10px}
   .acc{width:100%}
   .acc th{color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);font-size:12.5px}
@@ -59,6 +60,12 @@
   .del{background:none;border:1px solid var(--line2);color:var(--muted);font:inherit;font-size:12px;padding:3px 10px;cursor:pointer;border-radius:6px}
   .del:hover{color:var(--bad);border-color:var(--bad)}
   .err{background:var(--r);color:var(--bad)}
+  .jd{font-size:12px;margin:-4px 4px 6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .jd .v{border-radius:10px;padding:1px 9px;font-weight:700}
+  .jd .v.ok{background:var(--okbg);color:var(--ok)} .jd .v.review{background:var(--y);color:var(--warn)} .jd .v.wrong{background:var(--r);color:var(--bad)}
+  .cat{font-size:11.5px;color:var(--muted);margin:0 4px 8px;direction:ltr;text-align:right}
+  html[dir=ltr] .cat{text-align:left}
+  .pairj{margin-top:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -100,6 +107,7 @@
         <div class="rcol" id="colT"><h3>Task Code</h3><div id="rT"></div></div>
         <div class="rcol" id="colC"><h3>Cost Code</h3><div id="rC"></div></div>
       </div>
+      <div class="pairj" id="pairJ"></div>
       <form class="frm hidden" id="teachF" onsubmit="teach(event)" style="margin-top:12px">
         <label id="lT">Task Code الصح<input id="tT" list="dlT" style="width:150px;direction:ltr" autocomplete="off"></label>
         <label id="lC">Cost Code الصح<input id="tC" list="dlC" style="width:150px;direction:ltr" autocomplete="off"></label>
@@ -131,9 +139,16 @@
 
   <!-- تقرير PCS -->
   <div class="box">
-    <div class="hd"><div><b>تقرير أكواد PCS</b><span class="d">ملف Excel فيه: السجلات اللي محتاجة تتحدث بعد تغيير المكتبة، السجلات اللي من غير كود ومعاها اقتراح، والأصناف اللي اتصرفت بـ Cost غير كود الصنف</span></div>
+    <div class="hd"><div><b>تقرير أكواد PCS</b><span class="d">ملف Excel فيه: السجلات اللي محتاجة تتحدث بعد تغيير المكتبة، السجلات اللي من غير كود ومعاها اقتراح، الأصناف اللي اتصرفت بـ Cost غير كود الصنف، والأكواد اللي الحَكَم شايفها مخالفة للتعريف</span></div>
       <button class="btn sec" id="rb" onclick="report()" style="padding:8px 18px">طلّع التقرير</button></div>
     <div class="bd hidden" id="rbd"><div class="msg ok" id="rm"></div><button class="btn sec" id="rof" onclick="openF()" style="padding:7px 16px">افتح الفولدر</button></div>
+  </div>
+
+  <!-- الكتالوج -->
+  <div class="box">
+    <div class="hd"><div><b>كتالوج الأكواد</b><span class="d">كل Task و Cost Code بتعريفه ونطاقه (يشمل / مايشملش) ومفردات الموقع، ومربوط بـ MasterFormat 2018 و UNIFORMAT II و NRM2 ونوع المورد (AACE). ده المرجع المستقل اللي «الحَكَم» بيراجع بيه أي كود — من PCS أو من البرنامج</span></div>
+      <button class="btn sec" id="cb" onclick="catalog()" style="padding:8px 18px">طلّع الكتالوج</button></div>
+    <div class="bd hidden" id="cbd"><div class="msg ok" id="cm"></div><button class="btn sec" onclick="openF()" style="padding:7px 16px">افتح الفولدر</button></div>
   </div>
 
   <!-- المكتبة -->
@@ -206,6 +221,8 @@ function pickHTML(list,which){
   let h='';
   list.forEach((p,i)=>{
     h+=`<div class="pick ${i?'':'first'}" data-w="${which}" data-c="${esc(p.code)}"><code>${esc(p.code)}</code><span class="lb">${esc(p.label)}</span><span class="pp">${pc(p.p)}</span></div>`;
+    if(i===0&&p.judge){ const j=p.judge; h+=`<div class="jd"><span class="v ${j.verdict}">${({ok:'الحَكَم: سليم حسب التعريف',review:'الحَكَم: راجعه',wrong:'الحَكَم: مخالف للتعريف'})[j.verdict]||''}</span>${(j.why||[]).map(w=>`<span>${esc(w)}</span>`).join(' · ')}</div>`; }
+    if(i===0&&p.cat){ const c=p.cat; h+=`<div class="cat">MasterFormat ${esc((c.mf||[]).join(' · '))} · UNIFORMAT ${esc((c.uni||[]).join(' · '))} · NRM2 ${esc((c.nrm||[]).join(' · '))} — <span dir="rtl">${esc(c.note||'')}</span></div>`; }
     if(i===0&&p.why&&p.why.length) h+=`<div class="why">${p.src==='exact'?'نفس البند ده اتكوّد كده قبل كده:':'زي البنود دي:'}${p.why.map(w=>`<div>• ${esc(w.x)} <span>(${esc(w.p)})</span></div>`).join('')}</div>`;
   });
   return h;
@@ -218,6 +235,7 @@ async function predict(e){ e&&e.preventDefault(); err(''); const t=$('text').val
     $('lT').classList.toggle('hidden',!hs[0]); $('lC').classList.toggle('hidden',!hs[1]);
     $('rT').innerHTML=pickHTML(j.task,'t'); $('rC').innerHTML=pickHTML(j.cost,'c');
     $('tT').value=(j.task&&j.task[0])?j.task[0].code:''; $('tC').value=(j.cost&&j.cost[0])?j.cost[0].code:'';
+    $('pairJ').innerHTML=j.pair?(j.pair.verdict==='ok'?'<span class="muted">Task و Cost متوافقين مع بعض ✓</span>':`<span style="color:var(--warn)">⚠ ${esc((j.pair.why||[]).join(' · '))}</span>`):'';
     $('res').classList.remove('hidden'); $('teachF').classList.remove('hidden'); $('tm').textContent='';
     document.querySelectorAll('.pick').forEach(p=>p.onclick=()=>{ (p.dataset.w==='t'?$('tT'):$('tC')).value=p.dataset.c; });
   }catch(x){ err(x.message); } }
@@ -234,8 +252,9 @@ async function login(e){ e.preventDefault(); const b=$('lb'); b.disabled=true; s
 async function sync(){ try{ await api('/api/pcs/sync'); $('prog').classList.remove('hidden'); $('loginF').classList.add('hidden'); $('syncBox').classList.remove('hidden'); setTimeout(status,600); }catch(x){ say('sm',x.message); } }
 
 async function report(){ const b=$('rb'); b.disabled=true; b.textContent='بيجهّز…';
-  try{ const j=await api('/api/pcs/report'); if(j.path){ lastPath=j.path; $('rbd').classList.remove('hidden'); $('rm').textContent=`اتحفظ: محتاج تحديث ${j.update} · ناقص كود ${j.missing} · صرف بكود غير الصنف ${j.conflicts}`; } }
+  try{ const j=await api('/api/pcs/report'); if(j.path){ lastPath=j.path; $('rbd').classList.remove('hidden'); $('rm').textContent=`اتحفظ: محتاج تحديث ${j.update} · ناقص كود ${j.missing} · صرف بكود غير الصنف ${j.conflicts} · مخالف للتعريف / راجعه ${j.judged}`; } }
   catch(x){ err(x.message); } finally{ b.disabled=false; b.textContent='طلّع التقرير'; } }
+async function catalog(){ const b=$('cb'); b.disabled=true; try{ const j=await api('/api/brain/catalog'); if(j.path){ lastPath=j.path; $('cbd').classList.remove('hidden'); $('cm').textContent='اتحفظ: '+j.path; } }catch(x){ err(x.message); } finally{ b.disabled=false; } }
 async function openF(){ if(lastPath) try{ await api('/api/open-folder',{path:lastPath}); }catch(e){ err(e.message); } }
 
 async function libUp(e){ e.preventDefault(); const fd=new FormData(); if($('lt').files[0]) fd.append('task',$('lt').files[0]); if($('lc').files[0]) fd.append('cost',$('lc').files[0]);
