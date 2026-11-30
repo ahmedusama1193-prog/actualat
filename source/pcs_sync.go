@@ -64,6 +64,7 @@ var pcs = struct {
 	total    int
 	err      string
 	last     string
+	result   string
 }{}
 
 func pcsClient() *http.Client {
@@ -74,16 +75,53 @@ func pcsClient() *http.Client {
 	return pcs.client
 }
 
+// الـ cookies بتاعة PCS بنحتفظ بيها بنفسنا (حتى لو PCS عاملها على الدومين كله)
+var pcsCookies = struct {
+	sync.Mutex
+	m map[string]string
+}{m: map[string]string{}}
+
+func pcsKeepCookies(resp *http.Response) {
+	pcsCookies.Lock()
+	defer pcsCookies.Unlock()
+	for _, c := range resp.Cookies() {
+		if c.MaxAge < 0 || c.Value == "" {
+			delete(pcsCookies.m, c.Name)
+			continue
+		}
+		pcsCookies.m[c.Name] = c.Value
+	}
+}
+
+// نفس اللي المتصفح بيبعته
+func pcsHeaders(req *http.Request) {
+	req.Header.Set("Accept", "application/json, text/plain, */*")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Actualat/"+appVersion)
+	req.Header.Set("Origin", pcsBase)
+	req.Header.Set("Referer", pcsBase+"/projects")
+	pcsCookies.Lock()
+	var parts []string
+	for k, v := range pcsCookies.m {
+		parts = append(parts, k+"="+v)
+	}
+	pcsCookies.Unlock()
+	if len(parts) > 0 {
+		sort.Strings(parts)
+		req.Header.Set("Cookie", strings.Join(parts, "; "))
+	}
+}
+
 func pcsPost(path string, body interface{}) (map[string]interface{}, int, error) {
 	b, _ := json.Marshal(body)
 	req, _ := http.NewRequest("POST", pcsBase+path, bytes.NewReader(b))
+	pcsHeaders(req)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
 	resp, err := pcsClient().Do(req)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer resp.Body.Close()
+	pcsKeepCookies(resp)
 	var out map[string]interface{}
 	json.NewDecoder(resp.Body).Decode(&out)
 	return out, resp.StatusCode, nil
@@ -95,18 +133,19 @@ func pcsGet(path string, q url.Values) (map[string]interface{}, error) {
 		u += "?" + q.Encode()
 	}
 	req, _ := http.NewRequest("GET", u, nil)
-	req.Header.Set("Accept", "application/json")
+	pcsHeaders(req)
 	resp, err := pcsClient().Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	pcsKeepCookies(resp)
 	if resp.StatusCode == 401 {
 		return nil, errors.New("انتهت الجلسة على PCS — ادخل تاني")
 	}
 	if resp.StatusCode != 200 {
-		io.Copy(io.Discard, resp.Body)
-		return nil, fmt.Errorf("PCS رد بـ %d", resp.StatusCode)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+		return nil, fmt.Errorf("PCS رد بـ %d على %s: %s", resp.StatusCode, path, strings.TrimSpace(string(b)))
 	}
 	var out map[string]interface{}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
@@ -130,12 +169,19 @@ func pcsLogin(user, pass string) (string, error) {
 	pcs.client = nil
 	pcs.loggedIn = false
 	pcs.Unlock()
+	pcsCookies.Lock()
+	pcsCookies.m = map[string]string{}
+	pcsCookies.Unlock()
 	m, st, err := pcsPost("/api/auth/login", map[string]string{"username": user, "password": pass})
 	if err != nil {
 		return "", fmt.Errorf("مش قادر أوصل لـ PCS: %v", err)
 	}
 	if st != 200 {
-		return "", errors.New(pcsErrMsg(m, "اسم المستخدم أو كلمة السر غلط"))
+		msg := pcsErrMsg(m, "")
+		if msg == "" || msg == "Login failed" {
+			msg = "PCS رفض الدخول — اسم المستخدم أو كلمة السر غلط (اتأكد إن الكيبورد إنجليزي و Caps Lock مقفول)"
+		}
+		return "", errors.New(msg)
 	}
 	if d, ok := m["data"].(map[string]interface{}); ok {
 		if mfa, _ := d["mfa_required"].(bool); mfa {
@@ -146,10 +192,21 @@ func pcsLogin(user, pass string) (string, error) {
 			return ch, nil
 		}
 	}
+	if err := pcsCheckSession(); err != nil {
+		return "", err
+	}
 	pcs.Lock()
 	pcs.user, pcs.loggedIn = user, true
 	pcs.Unlock()
 	return "", nil
+}
+
+// اتأكد إن PCS شايفنا داخلين فعلاً
+func pcsCheckSession() error {
+	if _, err := pcsGet("/api/auth/me", nil); err != nil {
+		return fmt.Errorf("PCS قبل الدخول بس مش شايف الجلسة (%v) — ابعت الرسالة دي لـ Claude", err)
+	}
+	return nil
 }
 
 func pcsMFA(challenge, code string) error {
@@ -159,6 +216,9 @@ func pcsMFA(challenge, code string) error {
 	}
 	if st != 200 {
 		return errors.New(pcsErrMsg(m, "كود التحقق غلط"))
+	}
+	if err := pcsCheckSession(); err != nil {
+		return err
 	}
 	pcs.Lock()
 	pcs.loggedIn = true
@@ -246,22 +306,42 @@ func pcsSyncRun() {
 	}
 	snap := &pcsSnap{At: time.Now().Format("2006-01-02 15:04"), User: pcs.user}
 	tables := []string{"resource_list", "price_list", "boq", "actual_costs", "indirect_budget_items", "subcontractors", "subcontracts", "warehouse_transactions"}
+	if len(ps) == 0 {
+		fail(errors.New("PCS رجّع قايمة مشاريع فاضية لحسابك"))
+		return
+	}
 	total := len(ps) * len(tables)
 	done := 0
+	var firstErr error
+	rowsN := 0
 	for _, p := range ps {
 		snap.Projects = append(snap.Projects, p.name)
 		data := map[string][]map[string]interface{}{}
 		for _, t := range tables {
 			setStep(p.name+" · "+t, done, total)
 			rows, err := pcsTable(t, p.id)
-			if err != nil && len(rows) == 0 && strings.Contains(err.Error(), "الجلسة") {
-				fail(err)
-				return
+			if err != nil && len(rows) == 0 {
+				if strings.Contains(err.Error(), "الجلسة") {
+					fail(err)
+					return
+				}
+				if firstErr == nil {
+					firstErr = err
+				}
 			}
+			rowsN += len(rows)
 			data[t] = rows
 			done++
 		}
 		snap.Recs = append(snap.Recs, pcsRecords(p.name, data)...)
+	}
+	if len(snap.Recs) == 0 {
+		msg := "PCS ماجابش ولا سجل"
+		if firstErr != nil {
+			msg += " — " + firstErr.Error()
+		}
+		fail(errors.New(msg + " (البيانات القديمة زي ما هي)"))
+		return
 	}
 	setStep("حفظ وتدريب", total, total)
 	if err := savePCSSnap(snap); err != nil {
@@ -271,6 +351,7 @@ func pcsSyncRun() {
 	brainTrainNow()
 	pcs.Lock()
 	pcs.busy, pcs.err, pcs.last = false, "", snap.At
+	pcs.result = fmt.Sprintf("اتسحب %d سجل من %d مشروع", len(snap.Recs), len(ps))
 	pcs.Unlock()
 }
 

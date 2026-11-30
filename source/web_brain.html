@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>عقل التكويد</title>
-<link rel="stylesheet" href="/assets/base.css?v=44">
-<link rel="stylesheet" href="/assets/theme.css?v=44">
-<script src="/assets/i18n.js?v=44"></script>
+<link rel="stylesheet" href="/assets/base.css?v=45">
+<link rel="stylesheet" href="/assets/theme.css?v=45">
+<script src="/assets/i18n.js?v=45"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();</script>
 <style>
   .box{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px;overflow:hidden}
@@ -60,6 +60,10 @@
   .del{background:none;border:1px solid var(--line2);color:var(--muted);font:inherit;font-size:12px;padding:3px 10px;cursor:pointer;border-radius:6px}
   .del:hover{color:var(--bad);border-color:var(--bad)}
   .err{background:var(--r);color:var(--bad)}
+  .lock{max-width:440px;margin:60px auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 30px;text-align:center}
+  .lock h2{margin:0 0 6px;color:var(--ink);font-size:20px}
+  .lock input{height:42px;width:100%;margin:14px 0 10px;padding:0 12px;background:var(--input);border:1px solid var(--line2);color:var(--ink);border-radius:10px;font:inherit;user-select:text;text-align:center;direction:ltr}
+  .adm{display:flex;gap:8px;align-items:center}
   .jd{font-size:12px;margin:-4px 4px 6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .jd .v{border-radius:10px;padding:1px 9px;font-weight:700}
   .jd .v.ok{background:var(--okbg);color:var(--ok)} .jd .v.review{background:var(--y);color:var(--warn)} .jd .v.wrong{background:var(--r);color:var(--bad)}
@@ -69,9 +73,22 @@
 </style>
 </head>
 <body>
-<main>
+<div class="lock hidden" id="lockBox">
+  <div style="font-size:34px">🔒</div>
+  <h2>عقل التكويد — للأدمن بس</h2>
+  <div class="muted small">الصفحة دي فيها تعليم البرنامج والسحب من PCS وتغيير مكتبة الأكواد. التكويد نفسه شغال عادي في كل الأقسام.</div>
+  <form onsubmit="unlock(event)"><input id="ap" type="password" placeholder="باسورد الأدمن" autocomplete="off"><button class="btn" style="width:100%">افتح</button></form>
+  <div class="msg" id="am"></div>
+</div>
+<main class="hidden" id="mainBox">
   <div class="ptitle"><div><h1>عقل التكويد</h1><div class="sub">البرنامج اتعلم التكويد من كل مشاريع PCS ومن تعديلاتك، وبيكوّد بيه المستودعات والمستخلصات والمالية والـ BOQ والموارد</div></div>
-    <span class="pill" id="state"><i></i><span>…</span></span></div>
+    <div class="adm"><button class="btn sec" onclick="tog('chF')" style="padding:7px 14px">تغيير باسورد الأدمن</button><button class="btn sec" onclick="lockNow()" style="padding:7px 14px">🔒 اقفل</button><span class="pill" id="state"><i></i><span>…</span></span></div></div>
+  <form class="frm hidden box" id="chF" onsubmit="chAdm(event)" style="padding:14px 18px">
+    <label>الباسورد الحالي<input id="ao" type="password"></label>
+    <label>الباسورد الجديد (8 حروف أو أكتر)<input id="an" type="password"></label>
+    <button class="btn" style="padding:8px 18px;height:38px">حفظ</button><div class="msg" id="cm2"></div>
+    <div class="muted small" style="width:100%">بيتغير على الجهاز ده بس.</div>
+  </form>
   <div class="err" id="err"></div>
 
   <!-- الحالة والدقة -->
@@ -190,7 +207,7 @@ const KIND_HEADS={store:['store:t','mat:c'],mat:['','mat:c'],boq:['boq:t',''],su
 
 async function status(){
   try{
-    ST=await (await fetch('/api/brain/status')).json();
+    const rr=await fetch('/api/brain/status'); if(rr.status===403){ started=false; gate(); return; } ST=await rr.json();
     const s=$('state');
     s.querySelector('span').textContent=ST.training?'بيتدرّب دلوقتي…':(ST.ready?'جاهز':'بيجهّز…');
     s.classList.toggle('off',!ST.ready);
@@ -206,7 +223,7 @@ async function status(){
     $('libd').textContent=(ST.library==='file'?'مكتبة مرفوعة منك':'المكتبة اللي جوه البرنامج')+` · ${ST.taskCodes} Task · ${ST.costCodes} Cost`+(ST.libChanges?` · اتغيرت ${ST.libChanges} مرة`:'');
     if(ST.pcsLogged){ $('loginF').classList.add('hidden'); $('syncBox').classList.remove('hidden'); $('who').textContent=' داخل باسم '+(ST.pcsUser||''); }
     if(ST.pcsBusy){ $('prog').classList.remove('hidden'); $('progI').style.width=(100*ST.pcsDone/Math.max(ST.pcsTotal,1))+'%'; say('sm','بيسحب: '+ST.pcsStep,true); $('sb').disabled=true; }
-    else { $('sb').disabled=false; if(!$('prog').classList.contains('hidden')){ $('prog').classList.add('hidden'); if(ST.pcsErr) say('sm',ST.pcsErr); else say('sm','اتسحب واتدرّب ✓',true); } else if(ST.pcsErr) say('sm',ST.pcsErr); }
+    else { $('sb').disabled=false; if(!$('prog').classList.contains('hidden')){ $('prog').classList.add('hidden'); if(ST.pcsErr) say('sm',ST.pcsErr); else say('sm',(ST.pcsResult||'اتسحب')+' واتدرّب ✓',true); } else if(ST.pcsErr) say('sm',ST.pcsErr); }
     $('rt').disabled=!!ST.training;
   }catch(e){}
   setTimeout(status,(ST.training||ST.pcsBusy)?1500:6000);
@@ -285,7 +302,18 @@ async function loadUser(){ try{ const j=await (await fetch('/api/brain/user')).j
   $('ul').innerHTML=it.length?it.map((e,i)=>`<tr><td>${esc(KN[e.f]||e.f)}</td><td>${esc(e.x)}</td><td><code>${esc(e.t||'')}</code></td><td><code>${esc(e.c||'')}</code></td><td><button class="del" data-i="${i}">شيل</button></td></tr>`).join(''):'<tr><td class="muted">لسه ماعلّمتوش حاجة من هنا</td></tr>';
   document.querySelectorAll('#ul .del').forEach(b=>b.onclick=async()=>{ await api('/api/brain/user',{remove:[+b.dataset.i]}); loadUser(); setTimeout(status,500); });
 }catch(e){} }
-status(); codes(); loadUser();
+function tog(id){ $(id).classList.toggle('hidden'); }
+let started=false;
+async function gate(){
+  try{ const j=await (await fetch('/api/admin/state')).json();
+    if(j.admin){ $('lockBox').classList.add('hidden'); $('mainBox').classList.remove('hidden'); if(!started){ started=true; status(); codes(); loadUser(); } }
+    else { $('mainBox').classList.add('hidden'); $('lockBox').classList.remove('hidden'); setTimeout(()=>$('ap').focus(),50); }
+  }catch(e){}
+}
+async function unlock(e){ e.preventDefault(); try{ await api('/api/admin/unlock',{pass:$('ap').value}); $('ap').value=''; $('am').textContent=''; gate(); }catch(x){ say('am',x.message); } }
+async function lockNow(){ await api('/api/admin/lock'); started=false; location.reload(); }
+async function chAdm(e){ e.preventDefault(); try{ await api('/api/admin/change',{old:$('ao').value,new:$('an').value}); $('ao').value=$('an').value=''; say('cm2','اتغير ✓',true); }catch(x){ say('cm2',x.message); } }
+gate();
 </script>
 </body>
 </html>

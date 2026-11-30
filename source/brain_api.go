@@ -61,6 +61,7 @@ func hBrainStatus(w http.ResponseWriter, r *http.Request) {
 	out["pcsStep"] = pcs.step
 	out["pcsDone"], out["pcsTotal"] = pcs.done, pcs.total
 	out["pcsErr"] = pcs.err
+	out["pcsResult"] = pcs.result
 	pcs.Unlock()
 	s := curPCSSnap()
 	out["snapAt"] = s.At
@@ -722,22 +723,23 @@ func hBrainCodes(w http.ResponseWriter, r *http.Request) {
 func registerBrain(mux *http.ServeMux) {
 	loadLibMaps()
 	applyLibMapBuiltins()
+	registerAdmin(mux)
 	mux.HandleFunc("/brain.html", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(brainHTML)
 	})
-	mux.HandleFunc("/api/brain/status", bSafe(hBrainStatus))
-	mux.HandleFunc("/api/brain/predict", bSafe(hBrainPredict))
-	mux.HandleFunc("/api/brain/teach", bSafe(hBrainTeach))
-	mux.HandleFunc("/api/brain/user", bSafe(hBrainUser))
-	mux.HandleFunc("/api/brain/retrain", bSafe(hBrainRetrain))
-	mux.HandleFunc("/api/brain/codes", bSafe(hBrainCodes))
-	mux.HandleFunc("/api/brain/catalog", bSafe(hCatalogExport))
-	mux.HandleFunc("/api/pcs/login", bSafe(hPCSLogin))
-	mux.HandleFunc("/api/pcs/sync", bSafe(hPCSSync))
-	mux.HandleFunc("/api/pcs/report", bSafe(hPCSReport))
-	mux.HandleFunc("/api/library/upload", bSafe(hLibUpload))
-	mux.HandleFunc("/api/library/apply", bSafe(hLibApply))
+	mux.HandleFunc("/api/brain/status", adminOnly(bSafe(hBrainStatus)))
+	mux.HandleFunc("/api/brain/predict", adminOnly(bSafe(hBrainPredict)))
+	mux.HandleFunc("/api/brain/teach", adminOnly(bSafe(hBrainTeach)))
+	mux.HandleFunc("/api/brain/user", adminOnly(bSafe(hBrainUser)))
+	mux.HandleFunc("/api/brain/retrain", adminOnly(bSafe(hBrainRetrain)))
+	mux.HandleFunc("/api/brain/codes", adminOnly(bSafe(hBrainCodes)))
+	mux.HandleFunc("/api/brain/catalog", adminOnly(bSafe(hCatalogExport)))
+	mux.HandleFunc("/api/pcs/login", adminOnly(bSafe(hPCSLogin)))
+	mux.HandleFunc("/api/pcs/sync", adminOnly(bSafe(hPCSSync)))
+	mux.HandleFunc("/api/pcs/report", adminOnly(bSafe(hPCSReport)))
+	mux.HandleFunc("/api/library/upload", adminOnly(bSafe(hLibUpload)))
+	mux.HandleFunc("/api/library/apply", adminOnly(bSafe(hLibApply)))
 	brainStart()
 }
