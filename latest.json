@@ -1,6 +1,6 @@
 {
-  "version": "2.29",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/dfcf088785e7ec0f3f71f00b08381be569753204/Actualat.exe",
-  "sha256": "e446b11568aa750f2c509333aa768c065ea41c75d78c8acbbde84618768254e0",
-  "notes": "الحَكَم وكتالوج الأكواد: مرجع مستقل عن PCS (MasterFormat · UNIFORMAT II · NRM2 · AACE)"
+  "version": "2.30",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/79e86a5706dc2aee0752135322a009b84c086296/Actualat.exe",
+  "sha256": "1326114a4ffd0cdd7d7811763a41cb7d9c39f2efb9334cac47cdaf7b46472346",
+  "notes": "عقل التكويد للأدمن بس + تصليح السحب من PCS"
 }
