@@ -1,6 +1,6 @@
 {
-  "version": "2.30",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/79e86a5706dc2aee0752135322a009b84c086296/Actualat.exe",
-  "sha256": "1326114a4ffd0cdd7d7811763a41cb7d9c39f2efb9334cac47cdaf7b46472346",
-  "notes": "عقل التكويد للأدمن بس + تصليح السحب من PCS"
+  "version": "2.31",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/da7ffb71444b7df145bbee6444ddb7cdaa0e4514/Actualat.exe",
+  "sha256": "5526a175455e7915c3054cf6974754e3b06aaf3f5cc29245fd896cb265f343d2",
+  "notes": "تصليح السحب من PCS (البيانات المضغوطة)"
 }
