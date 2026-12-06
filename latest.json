@@ -1,6 +1,6 @@
 {
-  "version": "2.32",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/5ecd6a0366dd65d08f1128f74ae78af9dec6b62b/Actualat.exe",
-  "sha256": "556a3aa635af05726a6a97d2dfc48eb63925f044487eb9ada0a104ea1ece69bd",
-  "notes": "التحديثات بقت بتظهرلك لوحدها في نص الشاشة"
+  "version": "2.33",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/3fc7ca2771f29f8d6342c856f5f70aa7ea6000d2/Actualat.exe",
+  "sha256": "df9568a1f9eaa65c56dca691476f24fc12edb5c488d30f1ee9dead7e31f2a028",
+  "notes": "المستودعات: فلتر لكل عمود زي إكسيل في جدول الأكواد"
 }
