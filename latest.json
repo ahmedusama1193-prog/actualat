@@ -1,6 +1,6 @@
 {
-  "version": "2.35",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/b30ea243a8915af8ed10a6a6ceb164afeae18e43/Actualat.exe",
-  "sha256": "e87e7f385cd86f71b5748c6b8b3afd76f321ec0f75c515523b99496549392430",
-  "notes": "جديد: الذاكرة المشتركة — أي كود حد يعدّله بيوصل للكل. بعد التحديث افتح المستودعات: هتلاقي فوق 3 خطوات مرة واحدة بس (افتح لينك فولدر SharePoint ← دوس Add shortcut to My files ← ارجع ودوس دوّر تاني) وبعدين اختار مشروعك من القايمة. لينك الفولدر: https://companymukounforcontracting-my.sharepoint.com/:f:/g/personal/a_abdulqader_mukoun_com_sa/IgCjyYWRLpVBR76wmAGnOJ2AAcW7Ti0vTYHBbYhzKuVD0O8"
+  "version": "2.36",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/ef76a966eea06c826152ad710a5b05e715a55fe3/Actualat.exe",
+  "sha256": "cfada18d58f833106865682390788bebb8e6f7f0b7b5246f60984cf5f56bd246",
+  "notes": "تصليح الذاكرة المشتركة: البرنامج بقى يلاقي فولدر Actualat Memory حتى لو الشورتكت اتحط في Shortcuts. بعد التحديث افتح المستودعات ودوس «دوّر تاني» لو لسه مش متوصل، واختار مشروعك."
 }
