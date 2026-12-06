@@ -20,6 +20,7 @@ func saveDialog(name string) (string, error) {
 }
 func replaceSelfAndRestart(b []byte) error { return fmt.Errorf("متاح على ويندوز بس") }
 func openFolder(p string) error            { return nil }
+func openURL(u string) error               { return nil }
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "serve" {

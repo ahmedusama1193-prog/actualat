@@ -346,6 +346,11 @@ func openFolder(p string) error {
 	return exec.Command("explorer", "/select,", p).Start()
 }
 
+// openURL: يفتح لينك في المتصفح الافتراضي (بنستخدمه للينك فولدر الذاكرة المشتركة بس)
+func openURL(u string) error {
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
+}
+
 func main() {
 	setAppID()
 	if maybeInstall() {

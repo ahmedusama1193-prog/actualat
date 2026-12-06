@@ -26,6 +26,9 @@ import (
 
 const shareFolderName = "Actualat Memory"
 
+// لينك فولدر الذاكرة المشتركة على SharePoint (متشارك لكل مكون بصلاحية تعديل)
+const shareLink = "https://companymukounforcontracting-my.sharepoint.com/:f:/g/personal/a_abdulqader_mukoun_com_sa/IgCjyYWRLpVBR76wmAGnOJ2AAcW7Ti0vTYHBbYhzKuVD0O8"
+
 type shEv struct {
 	ID   string          `json:"id"`
 	T    int64           `json:"t"` // unix ms
@@ -762,7 +765,7 @@ func registerShare(mux *http.ServeMux) {
 		shMu.Lock()
 		shLoad()
 		st := map[string]interface{}{"dir": shareDir(), "project": shareProject(), "user": shCurUser(), "machine": shMachine(),
-			"ownFile": shOwnFile(), "lastPull": sh.LastPull, "lastErr": sh.LastErr, "pulled": sh.Pulled, "folderName": shareFolderName}
+			"ownFile": shOwnFile(), "link": shareLink, "lastPull": sh.LastPull, "lastErr": sh.LastErr, "pulled": sh.Pulled, "folderName": shareFolderName}
 		shMu.Unlock()
 		if d := shareDir(); d != "" {
 			if ents, err := os.ReadDir(d); err == nil {
@@ -780,6 +783,13 @@ func registerShare(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("/api/share/status", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, status())
+	})
+	mux.HandleFunc("/api/share/open-link", func(w http.ResponseWriter, r *http.Request) {
+		if err := openURL(shareLink); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]string{"ok": "1"})
 	})
 	mux.HandleFunc("/api/share/detect", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]interface{}{"found": shDetect()})

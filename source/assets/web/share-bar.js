@@ -18,6 +18,11 @@
   .shb .b:hover{border-color:var(--pri);color:var(--pri)}
   .shb .b.pri{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
   .shb .b:disabled{opacity:.5;cursor:default}
+  .shb .steps{flex-basis:100%;margin:4px 0 2px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+  .shb .steps li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .shb .steps .n{width:24px;height:24px;border-radius:50%;background:var(--soft);color:var(--pri);font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;flex:none}
+  .shb .steps code{direction:ltr;unicode-bidi:isolate;background:var(--line);padding:1px 6px;border-radius:5px;font-size:12.5px}
+  .shb.need select{border-color:var(--warn);box-shadow:0 0 0 2px rgba(240,179,74,.25)}
   .shb .ok{color:var(--ok);font-size:12.5px}
   .shm{position:fixed;inset:0;z-index:70;background:rgba(8,12,10,.55);display:flex;align-items:center;justify-content:center;padding:28px}
   .shm.hidden{display:none}
@@ -51,7 +56,7 @@
   function paint(){
     if(!root) return;
     const projOpts=(S.projects||[]);
-    const sel=`<label>${T('المشروع')}<select id="shbProj" translate="no">${!S.project?`<option value="">${T('— اختار المشروع —')}</option>`:''}${projOpts.map(p=>`<option${p===S.project?' selected':''}>${esc(p)}</option>`).join('')}</select></label><span class="ok" id="shbSaved"></span>`;
+    const sel=`<label>${T('المشروع')}<select id="shbProj" translate="no">${!S.project?`<option value="">${T('⬅ اختار مشروعك')}</option>`:''}${projOpts.map(p=>`<option${p===S.project?' selected':''}>${esc(p)}</option>`).join('')}</select></label><span class="ok" id="shbSaved"></span>`;
     let cls='shb', html='';
     if(S.dir && !(S.error||S.lastErr)){
       cls+=' on';
@@ -66,9 +71,16 @@
       cls+=' find';
       html=`<span class="st"><i class="dot"></i>${T('لقيت فولدر الذاكرة المشتركة على جهازك')}</span><span class="grow"></span><button class="b pri" id="shbConn">${T('اربط دلوقتي')}</button>`;
     }else{
-      html=`<span class="st"><i class="dot"></i>${T('الذاكرة المشتركة مش متوصلة')}</span><span class="mu">${T('افتح لينك فولدر «Actualat Memory» ودوس Add shortcut to My files، وبعدين دوس «دوّر تاني»')}</span><span class="grow"></span><button class="b" id="shbFind">${T('دوّر تاني')}</button>`;
+      html=`<span class="st"><i class="dot"></i>${T('الذاكرة المشتركة مش متوصلة — 3 خطوات مرة واحدة بس:')}</span><span class="grow"></span>
+        <ol class="steps">
+          <li><span class="n">1</span>${T('افتح فولدر الذاكرة المشتركة على SharePoint (ادخل بإيميل الشركة)')} <button class="b pri" id="shbLink">${T('افتح اللينك')}</button></li>
+          <li><span class="n">2</span>${T('في الصفحة اللي هتفتح دوس فوق على')} <code>Add shortcut to My files</code></li>
+          <li><span class="n">3</span>${T('ارجع هنا ودوس')} <button class="b" id="shbFind">${T('دوّر تاني')}</button> ${T('— البرنامج هيربط لوحده، وبعدين اختار مشروعك')}</li>
+        </ol>`;
     }
+    if(S.dir && !S.project && !(S.error||S.lastErr)) cls+=' need';
     root.className=cls; root.innerHTML=html;
+    const k=root.querySelector('#shbLink'); if(k) k.onclick=()=>{ j('/api/share/open-link').catch(()=>{}); };
     const p=root.querySelector('#shbProj'); if(p) p.onchange=()=>setProj(p.value);
     const s=root.querySelector('#shbSync'); if(s) s.onclick=()=>sync(s);
     const l=root.querySelector('#shbLog'); if(l) l.onclick=openLog;
