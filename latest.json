@@ -1,6 +1,6 @@
 {
-  "version": "2.33",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/3fc7ca2771f29f8d6342c856f5f70aa7ea6000d2/Actualat.exe",
-  "sha256": "df9568a1f9eaa65c56dca691476f24fc12edb5c488d30f1ee9dead7e31f2a028",
-  "notes": "المستودعات: فلتر لكل عمود زي إكسيل في جدول الأكواد"
+  "version": "2.34",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/c86391b04bf07e5ccd402d61950143bc5bfa71b4/Actualat.exe",
+  "sha256": "52fb3e86e4e80e9d301b47cac519d3de42c9f7691a14a482afb5159e2c551ff4",
+  "notes": "الذاكرة المشتركة: تعديلات الأكواد بتوصل لكل المستخدمين عن طريق SharePoint + سجل مين عدّل إيه وفي أنهي مشروع"
 }
