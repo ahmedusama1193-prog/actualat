@@ -74,8 +74,8 @@
       html=`<span class="st"><i class="dot"></i>${T('الذاكرة المشتركة مش متوصلة — 3 خطوات مرة واحدة بس:')}</span><span class="grow"></span>
         <ol class="steps">
           <li><span class="n">1</span>${T('افتح فولدر الذاكرة المشتركة على SharePoint (ادخل بإيميل الشركة)')} <button class="b pri" id="shbLink">${T('افتح اللينك')}</button></li>
-          <li><span class="n">2</span>${T('في الصفحة اللي هتفتح دوس فوق على')} <code>Add shortcut to My files</code></li>
-          <li><span class="n">3</span>${T('ارجع هنا ودوس')} <button class="b" id="shbFind">${T('دوّر تاني')}</button> ${T('— البرنامج هيربط لوحده، وبعدين اختار مشروعك')}</li>
+          <li><span class="n">2</span>${T('في الصفحة اللي هتفتح دوس فوق على')} <code>Add shortcut to My files</code> ${T('واختار')} <code>My files</code> ${T('(لو قالك You already have a shortcut يبقى تمام)')}</li>
+          <li><span class="n">3</span>${T('استنى دقيقة لحد ما OneDrive ينزّل الفولدر على الجهاز، وارجع هنا ودوس')} <button class="b" id="shbFind">${T('دوّر تاني')}</button> ${T('— البرنامج هيربط لوحده، وبعدين اختار مشروعك')}</li>
         </ol>`;
     }
     if(S.dir && !S.project && !(S.error||S.lastErr)) cls+=' need';

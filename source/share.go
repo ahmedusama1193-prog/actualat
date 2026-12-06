@@ -117,6 +117,9 @@ func shCurUser() string {
 	if v, ok := shUser.Load().(string); ok && v != "" {
 		return v
 	}
+	if v := strings.TrimSpace(getSetting("lastUser")); v != "" { // قبل الدخول: آخر حساب دخل على الجهاز
+		return v
+	}
 	return userName()
 }
 
@@ -664,7 +667,8 @@ func shDetect() []string {
 				continue
 			}
 			p := filepath.Join(d, n)
-			if strings.EqualFold(n, shareFolderName) {
+			// الشورتكت ممكن ياخد اسم زي «Actualat Memory - Ahmed Abdulqader's files» أو يتحط جوه «Shortcuts»
+			if strings.Contains(strings.ToLower(n), strings.ToLower(shareFolderName)) {
 				out = append(out, p)
 				continue
 			}
