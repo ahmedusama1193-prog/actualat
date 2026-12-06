@@ -579,6 +579,12 @@ func shareSync() (int, error) {
 func startShare() {
 	go func() {
 		defer func() { recover() }()
+		// 2.35: لو الفولدر متزامن على الجهاز ومش متربط، اربطه لوحده
+		if shareDir() == "" && getSetting("shareOff") != "1" {
+			if f := shDetect(); len(f) == 1 {
+				setSetting("shareDir", f[0])
+			}
+		}
 		shareSync()
 		t := time.NewTicker(2 * time.Minute)
 		for {
@@ -624,6 +630,19 @@ func shareMiddleware(next http.Handler) http.Handler {
 
 // shDetect: بيدوّر على فولدر «Actualat Memory» في فولدرات OneDrive / SharePoint المتزامنة
 func shDetect() []string {
+	// الأسرع: الفولدر على طول جوه OneDrive (ده المكان اللي «Add shortcut to My files» بيحطه فيه)
+	var quick []string
+	for _, e := range []string{"OneDriveCommercial", "OneDrive"} {
+		if v := os.Getenv(e); v != "" {
+			p := filepath.Join(v, shareFolderName)
+			if st, err := os.Stat(p); err == nil && st.IsDir() {
+				quick = append(quick, p)
+			}
+		}
+	}
+	if len(quick) > 0 {
+		return quick[:1]
+	}
 	seen := map[string]bool{}
 	var out []string
 	var walk func(d string, depth int)
@@ -756,12 +775,11 @@ func registerShare(mux *http.ServeMux) {
 				st["devices"] = n
 			}
 		}
+		st["projects"] = shProjects()
 		return st
 	}
 	mux.HandleFunc("/api/share/status", func(w http.ResponseWriter, r *http.Request) {
-		st := status()
-		st["projects"] = shProjects()
-		writeJSON(w, 200, st)
+		writeJSON(w, 200, status())
 	})
 	mux.HandleFunc("/api/share/detect", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]interface{}{"found": shDetect()})
@@ -791,6 +809,11 @@ func registerShare(mux *http.ServeMux) {
 				os.Remove(tp)
 			}
 			setSetting("shareDir", d)
+			if d == "" {
+				setSetting("shareOff", "1")
+			} else {
+				setSetting("shareOff", "0")
+			}
 		}
 		n, err := shareSync()
 		st := status()
@@ -824,25 +847,28 @@ func registerShare(mux *http.ServeMux) {
 	})
 }
 
-// المشاريع اللي اتكتبت قبل كده في الفولدر (للاختيار السريع)
+// المشاريع زي ما هي متسجلة على PCS (آخر سحب، وإلا النسخة اللي جوه البرنامج) + المشروع المختار
 func shProjects() []string {
 	set := map[string]bool{}
-	if p := shareProject(); p != "" {
-		set[p] = true
-	}
-	if d := shareDir(); d != "" {
-		if rows, _, err := shReadAll(d, 0); err == nil {
-			for _, r := range rows {
-				if r.P != "" {
-					set[r.P] = true
-				}
-			}
+	var out []string
+	add := func(p string) {
+		p = strings.TrimSpace(p)
+		if p != "" && !set[p] {
+			set[p] = true
+			out = append(out, p)
 		}
 	}
-	var out []string
-	for p := range set {
-		out = append(out, p)
-	}
+	func() {
+		defer func() { recover() }()
+		if s := curPCSSnap(); s != nil {
+			for _, p := range s.Projects {
+				add(p)
+			}
+		}
+	}()
 	sort.Strings(out)
+	if p := shareProject(); p != "" && !set[p] {
+		out = append([]string{p}, out...)
+	}
 	return out
 }
