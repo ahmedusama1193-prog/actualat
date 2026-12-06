@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>الإعدادات</title>
-<link rel="stylesheet" href="/assets/base.css?v=47">
-<link rel="stylesheet" href="/assets/theme.css?v=47">
-<script src="/assets/i18n.js?v=47"></script>
+<link rel="stylesheet" href="/assets/base.css?v=48">
+<link rel="stylesheet" href="/assets/theme.css?v=48">
+<script src="/assets/i18n.js?v=48"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();</script>
 <style>
   .set{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px;overflow:hidden}
@@ -34,12 +34,35 @@
   .mini .fm.ok{color:var(--ok)} .mini .fm.bad{color:var(--bad)}
   .del{background:none;border:1px solid var(--line2);color:var(--muted);font:inherit;font-size:13px;padding:5px 12px;cursor:pointer}
   .del:hover{color:var(--bad);border-color:var(--bad)}
+  /* 2.34: الذاكرة المشتركة */
+  .shrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .shrow input{height:36px;padding:0 10px;background:transparent;border:1px solid var(--line2);color:var(--ink);font:inherit;font-size:13px;user-select:text}
+  .shrow input:focus{border-color:var(--pri);outline:none}
+  #shDir{width:520px;max-width:60vw;direction:ltr;unicode-bidi:plaintext}
+  #shProj{width:240px}
+  .shst{font-size:13px;margin-top:4px}
+  .shst b,.set .it .shst b{display:inline;font-size:inherit}
+  .shst.ok{color:var(--ok)} .shst.bad{color:var(--bad)} .shst.off{color:var(--muted)}
+  .shfound{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .shfound button{text-align:start;direction:ltr;unicode-bidi:plaintext;background:none;border:1px dashed var(--line2);color:var(--ink);font:inherit;font-size:12.5px;padding:6px 10px;cursor:pointer}
+  .shfound button:hover{border-color:var(--pri);color:var(--pri)}
+  .shlog{padding:14px 22px}
+  .shf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .shf select,.shf input{height:34px;padding:0 8px;background:transparent;border:1px solid var(--line2);color:var(--ink);font:inherit;font-size:13px}
+  .shf select option{background:var(--card);color:var(--ink)}
+  .shlog .scroll{max-height:520px}
+  .shlog table{width:100%;font-size:13px}
+  .shlog td.n,.shlog .code{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+  .shlog .who b{font-weight:600}
+  .shlog .who span{display:block;color:var(--muted);font-size:11.5px}
+  .shlog .old{color:var(--muted);text-decoration:line-through}
+  .shlog .me{font-size:11px;color:var(--pri);font-weight:600;margin-inline-start:4px}
   h2{font-size:14px;color:var(--muted);font-weight:600;margin:22px 4px 10px}
 </style>
 </head>
 <body>
 <main>
-  <div class="ptitle"><div><h1>الإعدادات</h1><div class="sub">الحسابات، شكل البرنامج، اللغة، العملة، التحديثات ومكان البيانات</div></div></div>
+  <div class="ptitle"><div><h1>الإعدادات</h1><div class="sub">الحسابات، شكل البرنامج، اللغة، العملة، التحديثات، الذاكرة المشتركة ومكان البيانات</div></div></div>
 
   <h2>الحسابات على الجهاز ده</h2>
   <div class="set" id="accSet">
@@ -77,6 +100,37 @@
   <div class="set">
     <div class="it"><div><b><span>الإصدار</span> <span id="ver" class="n"></span></b><span class="d" id="updD">البرنامج بيدوّر على تحديث لوحده كل ما تفتحه</span></div>
       <button class="btn sec" id="chk" onclick="check()" style="padding:8px 18px">دوّر على تحديث</button></div>
+  </div>
+
+  <h2>الذاكرة المشتركة (SharePoint)</h2>
+  <div class="set" id="shSet">
+    <div class="it"><div style="min-width:0"><b>تعديلات الأكواد بتتشارك مع كل المستخدمين</b>
+      <span class="d">أي Task Code أو Cost Code بيتعدّل (المستودعات، المستخلصات، المالية، Coding، عقل التكويد) بيتكتب في فولدر واحد على SharePoint. البرنامج بيسحب آخر ذاكرة من الكل لوحده قبل أي تكويد، وكل دقيقتين. لو اتنين عدّلوا نفس الصنف، آخر تعديل هو اللي بيمشي.</span>
+      <div class="shst off" id="shSt">مش متوصل</div></div>
+      <button class="btn sec" id="shSync" onclick="shSyncNow()" style="padding:8px 18px">اسحب دلوقتي</button></div>
+    <div class="it"><div style="min-width:0;flex:1"><b>الفولدر المشترك</b>
+      <span class="d">فولدر اسمه <b style="display:inline" translate="no">Actualat Memory</b> على SharePoint، متزامن على الجهاز ده (Sync أو «Add shortcut to My files» من OneDrive). كل جهاز بيكتب في ملف لوحده جواه.</span>
+      <div class="shrow" style="margin-top:8px"><input id="shDir" placeholder="C:\Users\...\Actualat Memory" autocomplete="off">
+        <button class="btn sec" onclick="shDetect()" style="padding:7px 14px">دوّر عليه لوحده</button>
+        <button class="btn" id="shSave" onclick="shSetDir()" style="padding:7px 16px">اربط</button>
+        <button class="btn sec hidden" id="shOpen" onclick="shOpenDir()" style="padding:7px 14px">افتح</button>
+        <button class="del hidden" id="shOff" onclick="shDisconnect()">افصل</button></div>
+      <div class="shfound" id="shFound"></div></div></div>
+    <div class="it"><div style="min-width:0"><b>المشروع اللي شغال عليه</b>
+      <span class="d">بيتكتب جنب كل تعديل عشان يبان مين عدّل إيه وفي أنهي مشروع (مثلاً: المرسى، سديل)</span>
+      <div class="shrow" style="margin-top:8px"><input id="shProj" list="shProjL" placeholder="اسم المشروع" autocomplete="off"><datalist id="shProjL"></datalist>
+        <button class="btn sec" onclick="shSetProj()" style="padding:7px 16px">حفظ</button><span class="shst" id="shPM"></span></div></div></div>
+    <div class="shlog" id="shLogBox">
+      <b style="font-size:15px">سجل التعديلات المشتركة</b> <span class="d muted small" id="shCnt"></span>
+      <div class="shf" style="margin-top:10px">
+        <select id="fU" onchange="shPaint()"><option value="">كل المستخدمين</option></select>
+        <select id="fP" onchange="shPaint()"><option value="">كل المشاريع</option></select>
+        <select id="fK" onchange="shPaint()"><option value="">كل الأقسام</option></select>
+        <input id="fQ" placeholder="بحث بالصنف أو الكود…" oninput="shPaint()" style="min-width:220px">
+        <button class="link" onclick="shLoadLog()">↻ تحديث</button>
+      </div>
+      <div class="scroll"><table><thead><tr><th>الوقت</th><th>مين</th><th>المشروع</th><th>القسم</th><th>البند</th><th>الكود</th><th>الملف</th></tr></thead><tbody id="shBody"></tbody></table></div>
+    </div>
   </div>
 
   <h2>البيانات على جهازك</h2>
@@ -132,6 +186,65 @@ async function check(){
 }
 async function openF(w){ const p=w==='dir'?S.dataDir:S.lastDir; if(!p) return; try{ await api('/api/open-folder',{path:p}); }catch(e){ err(e.message); } }
 load();
+
+// ---------- 2.34: الذاكرة المشتركة ----------
+let SH={}, SHROWS=[];
+function shStatus(){
+  const e=$('shSt');
+  if(!SH.dir){ e.className='shst off'; e.textContent=T('مش متوصل — التعديلات بتفضل على الجهاز ده بس'); }
+  else if(SH.lastErr||SH.error){ e.className='shst bad'; e.textContent=SH.error||SH.lastErr; }
+  else{
+    const t=SH.lastPull?new Date(SH.lastPull).toLocaleTimeString(S.lang==='en'?'en-GB':'ar-EG',{hour:'2-digit',minute:'2-digit'}):'—';
+    e.className='shst ok'; e.innerHTML=`✔ ${T('متوصل')} · ${T('الأجهزة اللي بتشارك')}: <b>${SH.devices||0}</b> · ${T('آخر سحب')}: ${t}`+(SH.applied?` · ${T('اتطبق دلوقتي')} <b>${SH.applied}</b> ${T('تعديل من الباقيين')}`:'')+
+      `<br><span class="muted">${T('انت بتسجّل باسم')} <b translate="no">${esc(SH.user)}</b> ${T('على جهاز')} <b translate="no">${esc(SH.machine)}</b></span>`;
+  }
+  $('shDir').value=SH.dir||$('shDir').value;
+  $('shOpen').classList.toggle('hidden',!SH.dir); $('shOff').classList.toggle('hidden',!SH.dir); $('shSync').disabled=!SH.dir;
+  if(document.activeElement!==$('shProj')) $('shProj').value=SH.project||'';
+  $('shProjL').innerHTML=(SH.projects||[]).map(p=>`<option value="${esc(p)}">`).join('');
+  $('shLogBox').classList.toggle('hidden',!SH.dir);
+}
+async function shLoad(){ try{ SH=await (await fetch('/api/share/status')).json(); shStatus(); if(SH.dir) shLoadLog(); }catch(e){} }
+async function shDetect(){
+  $('shFound').innerHTML=`<span class="muted small">${T('بيدوّر…')}</span>`;
+  try{ const j=await (await fetch('/api/share/detect')).json(); const f=j.found||[];
+    $('shFound').innerHTML=f.length?f.map(p=>`<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join(''):`<span class="shst bad">${T('مالقيتش فولدر اسمه Actualat Memory متزامن على الجهاز ده — افتح الفولدر على SharePoint ودوس Sync، وبعدين جرّب تاني')}</span>`;
+    document.querySelectorAll('#shFound button').forEach(b=>b.onclick=()=>{ $('shDir').value=b.dataset.p; $('shFound').innerHTML=''; shSetDir(); });
+  }catch(e){ $('shFound').innerHTML=''; err(e.message); }
+}
+async function shSetDir(){ await busy($('shSave'),async()=>{ try{ SH=await api('/api/share/set',{dir:$('shDir').value}); shStatus(); shLoadLog(); }catch(x){ const e=$('shSt'); e.className='shst bad'; e.textContent=x.message; } }); }
+async function shDisconnect(){ if(!confirm(T('توقف مشاركة الذاكرة على الجهاز ده؟ (الذاكرة اللي عندك بتفضل زي ما هي)'))) return; try{ SH=await api('/api/share/set',{dir:''}); $('shDir').value=''; shStatus(); }catch(x){ err(x.message); } }
+async function shSetProj(){ try{ SH=await api('/api/share/set',{project:$('shProj').value}); shStatus(); const m=$('shPM'); m.className='shst ok'; m.textContent='✔ '+T('اتحفظ'); setTimeout(()=>m.textContent='',2000); }catch(x){ err(x.message); } }
+async function shSyncNow(){ await busy($('shSync'),async()=>{ try{ SH=await api('/api/share/sync'); shStatus(); shLoadLog(); }catch(x){ err(x.message); } }); }
+async function shOpenDir(){ try{ await api('/api/open-folder',{path:SH.dir}); }catch(e){ err(e.message); } }
+async function shLoadLog(){
+  try{ const j=await (await fetch('/api/share/log')).json(); SHROWS=j.rows||[];
+    const opts=(id,vals,first)=>{ const cur=$(id).value; $(id).innerHTML=`<option value="">${T(first)}</option>`+[...new Set(vals)].filter(Boolean).sort().map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join(''); };
+    opts('fU',SHROWS.map(r=>r.u),'كل المستخدمين'); opts('fP',SHROWS.map(r=>r.p||T('(من غير مشروع)')),'كل المشاريع'); opts('fK',SHROWS.map(r=>r.label),'كل الأقسام');
+    shPaint();
+  }catch(e){}
+}
+function shKey(r){ let k=r.key||''; if(/^[cn]:/.test(k)) k=k.slice(2); if(r.k==='brain'){ const i=k.indexOf('|'); if(i>=0) k=k.slice(i+1); } if(r.k==='coding'){ const i=k.indexOf(':'); if(i>=0) k=k.slice(i+1); } return k; }
+function shVal(v){
+  if(v==null) return '';
+  if(Array.isArray(v)) return v.filter(Boolean).join(' / ');
+  if(typeof v==='object'){ const a=[v.task||v.t,v.cost||v.c].filter(Boolean); if(v.csi) a.unshift(String(v.csi).split(' ').slice(0,3).join(' ')); return a.join(' / '); }
+  return String(v);
+}
+function shPaint(){
+  const u=$('fU').value, p=$('fP').value, k=$('fK').value, q=$('fQ').value.trim().toLowerCase();
+  const L=SHROWS.filter(r=>(!u||r.u===u)&&(!p||(r.p||T('(من غير مشروع)'))===p)&&(!k||r.label===k)&&(!q||((r.n||'')+' '+shKey(r)+' '+shVal(r.v)+' '+(r.f||'')).toLowerCase().includes(q)));
+  $('shCnt').textContent=`· ${L.length} ${T('تعديل')}`;
+  const loc=S.lang==='en'?'en-GB':'ar-EG';
+  const sh=L.slice(0,800);
+  $('shBody').innerHTML=sh.map(r=>{ const d=new Date(r.t);
+    return `<tr><td class="small n">${d.toLocaleDateString(loc,{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'})}</td>
+      <td class="who" translate="no"><b>${esc(r.u)}</b>${r.own?`<span class="me">${T('انت')}</span>`:''}<span>${esc(r.m)}</span></td>
+      <td translate="no">${esc(r.p||'—')}</td><td class="small">${esc(T(r.label))}</td><td translate="no">${esc(r.n||shKey(r))}</td>
+      <td><span class="code">${esc(shVal(r.v))}</span>${r.old?`<br><span class="code old small">${esc(shVal(r.old))}</span>`:''}</td>
+      <td class="small muted" translate="no">${esc(r.f||'')}</td></tr>`; }).join('')||`<tr><td colspan="7" class="muted">${T('لسه مفيش تعديلات')}</td></tr>`;
+}
+shLoad();
 </script>
 </body>
 </html>

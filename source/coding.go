@@ -418,6 +418,7 @@ func loadCdMem() {
 }
 
 func saveCdMem() {
+	defer shareKick()
 	cdMem.Lock()
 	defer cdMem.Unlock()
 	b, _ := json.MarshalIndent(map[string]interface{}{"m": cdMem.M}, "", " ")

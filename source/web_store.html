@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>المستودعات</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/assets/base.css?v=47">
-<link rel="stylesheet" href="/assets/theme.css?v=47">
-<script src="/assets/i18n.js?v=47"></script>
+<link rel="stylesheet" href="/assets/base.css?v=48">
+<link rel="stylesheet" href="/assets/theme.css?v=48">
+<script src="/assets/i18n.js?v=48"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();window.__cur=(function(){try{return parent.__cur??'ج.م'}catch(e){return 'ج.م'}})();</script>
 <style>
   .cpick{display:inline-flex;align-items:center;position:relative}
@@ -128,6 +128,7 @@
     <div id="codesNote" class="small" style="margin-bottom:10px"></div>
     <div class="row" style="margin-bottom:6px"><button class="link" id="codesToggle" onclick="toggleCodes()">عرض / تعديل الأكواد (اختياري)</button></div>
     <div id="codesBox" class="hidden">
+    <div id="shareNote" class="small" style="margin-bottom:8px"></div>
     <div class="row" style="margin-bottom:8px">
       <span class="chip on" id="fltNeed" onclick="setFilter('need')">محتاج مراجعة</span>
       <span class="chip" id="fltAll" onclick="setFilter('all')">الكل</span>
@@ -310,7 +311,15 @@ async function prepare(){
 }
 const SRC={memory:'ذاكرة',sheet:'من الشيت',known:'صنف معروف',family:'نفس عيلة الكود',similar:'صنف شبيه',rule:'من اسم الصنف',section:'من القسم',pcs:'من قايمة PCS',default:'افتراضي'};
 const SURE=new Set(['memory','sheet','known']);
-function toggleCodes(){ $('codesBox').classList.toggle('hidden'); renderGroups(); widenCodes(); }
+function toggleCodes(){ $('codesBox').classList.toggle('hidden'); renderGroups(); widenCodes(); shareNote(); }
+// 2.34: تعديلاتك بتتشارك مع الكل ولا على الجهاز ده بس
+async function shareNote(){
+  try{ const j=await (await fetch('/api/share/status')).json();
+    $('shareNote').innerHTML=j.dir
+      ? `<span class="ok">🔗 ${T('أي كود تعدّله بيتشارك مع كل المستخدمين')}</span> <span class="muted">— ${T('باسم')} <b translate="no">${esc(j.user)}</b> · ${T('مشروع')} <b translate="no">${esc(j.project||T('مش متحدد'))}</b></span>`
+      : `<span class="muted">${T('التعديلات هنا بتتحفظ على الجهاز ده بس — اربط «الذاكرة المشتركة» من الإعدادات عشان توصل للكل')}</span>`;
+  }catch(e){}
+}
 // جدول الأكواد بياخد عرض الشاشة كلها (مش عرض الصفحة) عشان السطر كله يبان من غير سكرول جانبي
 function widenCodes(){} // 2.25: الصفحة كلها بقت بعرض الشاشة، فالجدول مش محتاج توسيع لوحده
 addEventListener('resize',widenCodes);

@@ -552,6 +552,7 @@ func loadBrUser() []*brEx {
 }
 
 func saveBrUser(x []*brEx) error {
+	defer shareKick()
 	brUserMu.Lock()
 	defer brUserMu.Unlock()
 	b, _ := json.MarshalIndent(x, "", " ")

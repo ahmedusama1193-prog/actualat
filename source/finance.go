@@ -93,6 +93,7 @@ func loadFinMem() {
 }
 
 func saveFinMem() {
+	defer shareKick()
 	fmem.mu.Lock()
 	defer fmem.mu.Unlock()
 	os.MkdirAll(appDir(), 0o755)

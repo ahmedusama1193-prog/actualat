@@ -200,6 +200,7 @@ func loadMem() {
 }
 
 func saveMem() {
+	defer shareKick()
 	mem.mu.Lock()
 	defer mem.mu.Unlock()
 	os.MkdirAll(appDir(), 0o755)

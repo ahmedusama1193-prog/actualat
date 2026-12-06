@@ -348,6 +348,7 @@ func startServerOn(addr string) (string, error) {
 	registerGLIPC(mux)
 	registerBrain(mux)
 	registerHistory(mux)
+	registerShare(mux)
 	sub, _ := fs.Sub(webFS, "assets/web")
 	files := http.StripPrefix("/assets/", http.FileServer(http.FS(sub)))
 	mux.Handle("/assets/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -386,6 +387,7 @@ func startServerOn(addr string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	go http.Serve(ln, requireAuth(mux))
+	startShare()
+	go http.Serve(ln, requireAuth(shareMiddleware(mux)))
 	return "http://" + ln.Addr().String() + "/", nil
 }

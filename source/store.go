@@ -193,6 +193,7 @@ func importV3Memory() int {
 }
 
 func saveStoreMem() {
+	defer shareKick()
 	smem.mu.Lock()
 	defer smem.mu.Unlock()
 	os.MkdirAll(appDir(), 0o755)
