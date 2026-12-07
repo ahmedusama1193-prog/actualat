@@ -1,6 +1,6 @@
 {
-  "version": "2.37",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/7c1742dc58e49198a94b7d4c2db674185755ef61/Actualat.exe",
-  "sha256": "d8ea32bfc7551947751652e765ad0fb7eaf277a48b3213fd384a28fd631fffe8",
-  "notes": "المستودعات: البنود اللي مالهاش سعر بقت بتتنقل لـ PCS بالكمية والسعر 0، ومعاها ملحوظة في Remarks (مثلاً: الخرسانات غير مسعرة). والبرنامج بقى يختار شيت «الصرف» لوحده لو الملف فيه وارد وصرف ورصيد."
+  "version": "2.38",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/f0c58077ab7ecc1d5bf5696315a3648ee2e14e7d/Actualat.exe",
+  "sha256": "7ee1c7a90328ac63ef4dcd4ce50df10b4f1dfba1070c9966f288d6f3e88d3a43",
+  "notes": "أحمد أسامة يرحب بكم في اكشوالات 2.38 👋"
 }
