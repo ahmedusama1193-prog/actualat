@@ -994,6 +994,35 @@ type sOut struct {
 	date       time.Time
 	task, cost string
 	remarks    string
+	noPrice    bool // 2.37: مالوش سعر — بيتنقل بالكمية والسعر فاضي وملحوظة في Remarks
+}
+
+// 2.37: نوع الصنف اللي مالوش سعر (للملحوظة اللي بتظهر في PCS)
+var unpricedCats = []struct{ kws []string; label string }{
+	{[]string{"خرسان", "concrete", "scc", "c25", "c30", "c35", "c40", "c45", "يونيبتون", "unibeton"}, "الخرسانات غير مسعرة"},
+	{[]string{"باب", "ابواب", "أبواب", "door"}, "الأبواب غير مسعرة"},
+	{[]string{"شباك", "شبابيك", "window", "المنيوم", "ألومنيوم", "الومنيوم", "aluminium", "aluminum"}, "الشبابيك والألومنيوم غير مسعرة"},
+	{[]string{"حديد تسليح", "حديد", "rebar", "steel"}, "الحديد غير مسعر"},
+	{[]string{"بلوك", "طوب", "block"}, "البلوك غير مسعر"},
+	{[]string{"اسمنت", "أسمنت", "cement"}, "الأسمنت غير مسعر"},
+	{[]string{"رمل", "زلط", "بحص", "sand", "aggregate"}, "الركام والرمل غير مسعر"},
+	{[]string{"سيراميك", "بورسلين", "رخام", "جرانيت", "ceramic", "porcelain", "marble", "granite"}, "التشطيبات (سيراميك/رخام) غير مسعرة"},
+	{[]string{"كابل", "سلك", "cable", "wire"}, "الكابلات والأسلاك غير مسعرة"},
+	{[]string{"مواسير", "ماسورة", "pipe", "ppr", "pvc", "upvc"}, "المواسير غير مسعرة"},
+	{[]string{"مرحاض", "حوض", "خلاط", "صحي", "sanitary"}, "الأدوات الصحية غير مسعرة"},
+	{[]string{"دهان", "بوية", "paint", "ايبوكسي", "إيبوكسي", "epoxy"}, "الدهانات غير مسعرة"},
+}
+
+func unpricedNote(x *sRow) string {
+	t := strings.ToLower(normAr(x.label() + " " + x.Desc))
+	for _, c := range unpricedCats {
+		for _, k := range c.kws {
+			if strings.Contains(t, strings.ToLower(normAr(k))) {
+				return c.label
+			}
+		}
+	}
+	return "الصنف غير مسعر في شيت المخازن"
 }
 
 type sReview struct {
@@ -1080,6 +1109,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 	var shItems int
 	var shQty, shAmt float64
 	exQty, exCost, exDate, noName, noTask, noCost, noRate := 0, 0, 0, 0, 0, 0, 0
+	npRows, npQty, npCats, npOrder := 0, 0.0, map[string]int{}, []string{}
 	var exAmt float64
 	nameHdr := "اسم صنف"
 	if j := sst.mapping.Cols["name"]; j >= 0 && j < len(sst.headers) && strings.TrimSpace(sst.headers[j]) != "" {
@@ -1142,16 +1172,22 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 			revs = append(revs, sReview{"مستبعد", "الكمية صفر", x, task, cost})
 			continue
 		}
-		if x.amount() == 0 {
-			exCost++
-			revs = append(revs, sReview{"مستبعد", "التكلفة صفر — مفيش سعر للصنف", x, task, cost})
-			continue
+		noPrice := x.amount() == 0
+		if noPrice {
+			npRows++
+			npQty += x.Qty
+			cat := unpricedNote(x)
+			if npCats[cat] == 0 {
+				npOrder = append(npOrder, cat)
+			}
+			npCats[cat]++
+			revs = append(revs, sReview{"من غير سعر", "اتنقل لـ PCS بالكمية والسعر فاضي — " + cat, x, task, cost})
 		}
 		if x.Name == "" && sst.mapping.Cols["name"] >= 0 {
 			noName++
 			revs = append(revs, sReview{"تنبيه", "مالوش " + nameHdr + " — اتنقل باسم الوصف (ممكن يتعمل Resource جديد في PCS)", x, task, cost})
 		}
-		if !x.HasR && !x.HasA {
+		if !x.HasR && !x.HasA && !noPrice {
 			noRate++
 		}
 		if task == "" {
@@ -1170,7 +1206,10 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 				rem = append(rem, v)
 			}
 		}
-		outs = append(outs, sOut{x, d, task, cost, strings.Join(rem, " | ")})
+		if noPrice {
+			rem = append([]string{"⚠ غير مسعر: " + unpricedNote(x) + " — السعر هيتحط بعدين"}, rem...)
+		}
+		outs = append(outs, sOut{x, d, task, cost, strings.Join(rem, " | "), noPrice})
 		if tSrc != "sheet-col" || cSrc != "sheet-col" {
 			cl := codeLines[x.key]
 			if cl == nil {
@@ -1224,8 +1263,10 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 			set(4, o.x.Unit)
 		}
 		set(5, o.x.Qty)
-		set(6, math.Round(o.x.unitCost()*1e6)/1e6)
-		set(7, math.Round(o.x.amount()*100)/100)
+		if !o.noPrice { // البند اللي مالوش سعر: Unit Cost و Amount فاضيين
+			set(6, math.Round(o.x.unitCost()*1e6)/1e6)
+			set(7, math.Round(o.x.amount()*100)/100)
+		}
 		if o.task != "" {
 			set(8, o.task)
 		}
@@ -1280,7 +1321,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 	}
 	sum := [][]interface{}{{"البند", "القيمة"}, {"ملف المصدر", sst.srcName()}, {"تاريخ التحويل", time.Now().Format("2006-01-02 15:04")},
 		{"عدد البنود اللي اتنقلت", len(outs)}, {"إجمالي القيمة اللي اتنقلت", r2(oAmt)}, {"بنود مستبعدة — الكمية صفر", exQty},
-		{"بنود مستبعدة — التكلفة صفر", exCost}, {"بنود مستبعدة — من غير تاريخ", exDate}, {"بنود اتنقلت من غير " + nameHdr, noName},
+		{"بنود اتنقلت من غير سعر (السعر فاضي + ملحوظة)", npRows}, {"بنود مستبعدة — من غير تاريخ", exDate}, {"بنود اتنقلت من غير " + nameHdr, noName},
 		{"بنود اتنقلت من غير Task Code", noTask}, {}, {"الشهر", "عدد البنود", "القيمة"}}
 	mh := len(sum) - 1
 	for _, k := range keys {
@@ -1400,11 +1441,21 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		"sheetItems": shItems, "sheetQty": r2(shQty), "sheetAmount": r2(shAmt),
 		"items": len(outs), "qty": r2(oQty), "amount": r2(oAmt), "byMonth": bm,
 		"noRate": noRate, "noTask": noTask, "noCost": noCost, "excluded": exQty + exCost, "excludedNoDate": exDate,
+		"unpriced":   map[string]interface{}{"items": npRows, "qty": r2(npQty), "cats": npCatList(npOrder, npCats)},
 		"autoCoded":  len(codeOrder),
 		"priceMonth": map[string]interface{}{"items": len(pm), "amount": r2(pmAmt)},
 		"priceUser":  map[string]interface{}{"items": len(pu), "amount": r2(puAmt)},
 		"previous":   samePeriod("store", tag, reqUser(r)),
 	})
+}
+
+func npCatList(order []string, m map[string]int) []map[string]interface{} {
+	sort.SliceStable(order, func(i, j int) bool { return m[order[i]] > m[order[j]] })
+	var out []map[string]interface{}
+	for _, k := range order {
+		out = append(out, map[string]interface{}{"label": k, "rows": m[k]})
+	}
+	return out
 }
 
 func (s *storeState) primN() int {
