@@ -577,7 +577,7 @@ function showNoPrice(forConvert){
       <button class="btn sec" onclick="npExport(false)">⬇ ${T('تصدير الكل')}</button>
       <button class="btn sec" onclick="document.querySelector('input[name=pfUse][value=yes]').checked=true;pfToggle(true);$('pfIn').click()">⬆ ${T('ارفع الملف بعد التسعير')}</button>
       <span id="npxMsg" class="small"></span>
-    </div>`+`<div class="muted small" style="margin-bottom:10px">${T('الأصناف دي مالهاش سعر في الشيت ولا في أي شهر تاني. اكتب سعر الوحدة لكل صنف. اللي هتسيبه فاضي هيتنقل لـ PCS بالكمية والسعر فاضي، ومعاه ملحوظة إنه غير مسعر. السعر بيتحفظ ويظهرلك المرة الجاية كاقتراح.')}</div>`+
+    </div>`+`<div class="muted small" style="margin-bottom:10px">${T('الأصناف دي مالهاش سعر في الشيت ولا في أي شهر تاني. اكتب سعر الوحدة لكل صنف. اللي هتسيبه فاضي هيتنقل لـ PCS بالكمية والسعر 0، ومعاه ملحوظة إنه غير مسعر. السعر بيتحفظ ويظهرلك المرة الجاية كاقتراح.')}</div>`+
     `<div class="pnote" style="margin-bottom:8px"><span class="chip on" id="npAll" onclick="npFilter(false)">${T('الكل')}</span><span class="chip" id="npOnly" onclick="npFilter(true)">${T('اللي من غير سعر بس')}</span><span id="npSaved" class="small"></span></div>`+
     `<table id="npTbl"><thead><tr><th>${T('كود الصنف')}</th><th>${T('الصنف')}</th><th>${T('الوحدة')}</th><th>${T('عدد البنود')}</th><th>${T('الكمية')}</th><th>${T('الشهور')}</th><th>${T('سعر الوحدة')}</th><th>${T('القيمة')}</th></tr></thead><tbody>`+
     np.map((it,i)=>{ const v=prices[it.key]>0?prices[it.key]:(it.saved||'');
@@ -649,7 +649,7 @@ async function convert(skipCheck){
       <tr><td>ملف PCS</td><td class="n">${fmt(j.items)}</td><td class="n">${fmt(j.qty)}</td><td class="n">${fmt(j.amount)}</td></tr>`+
       (j.byMonth||[]).map(m=>`<tr class="small"><td class="muted">${esc(m.label)}</td><td class="n">${fmt(m.rows)}</td><td class="n">${fmt(m.qty)}</td><td class="n">${fmt(m.amount)}</td></tr>`).join('');
     const notes=[];
-    if(j.unpriced&&j.unpriced.items) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.unpriced.items)} ${T('بند من غير سعر اتنقلوا لـ PCS بالكمية والسعر فاضي، ومكتوب في Remarks إنهم غير مسعرين')}: ${(j.unpriced.cats||[]).map(c=>`${esc(c.label)} (${fmt(c.rows)})`).join(' · ')}</span>`);
+    if(j.unpriced&&j.unpriced.items) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.unpriced.items)} ${T('بند من غير سعر اتنقلوا لـ PCS بالكمية والسعر 0، ومكتوب في Remarks إنهم غير مسعرين')}: ${(j.unpriced.cats||[]).map(c=>`${esc(c.label)} (${fmt(c.rows)})`).join(' · ')}</span>`);
     if(j.noRate) notes.push(`${fmt(j.noRate)} بند مالهمش سعر في الشيت — اتنقلوا بالكمية والقيمة زي ما هما.`);
     if(j.priceMonth&&j.priceMonth.items) notes.push(`${fmt(j.priceMonth.items)} صنف من غير سعر خدوا سعر من أقرب شهر (قيمتهم ${fmt(j.priceMonth.amount)}) — في شيت «الأسعار» في ملف المراجعة.`);
     if(j.priceUser&&j.priceUser.items) notes.push(`${fmt(j.priceUser.items)} صنف اتحطلهم السعر اللي كتبته (قيمتهم ${fmt(j.priceUser.amount)}).`);

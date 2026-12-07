@@ -413,7 +413,15 @@ func (s *storeState) loadSheet(sheet string, hdrRow int) (bool, error) {
 			if err != nil || len(rows) < 2 {
 				continue
 			}
-			sc := scoreHeader(rows[detectHeader(rows)])
+			sc := scoreHeader(rows[detectHeader(rows)]) * 10
+			// 2.37: لو العناوين متساوية، شيت «الصرف» أولى من «الوارد» و«الرصيد» و«التحويل»
+			ln := strings.ToLower(normAr(sh))
+			switch {
+			case strings.Contains(ln, normAr("صرف")) || strings.Contains(ln, "issue"):
+				sc += 5
+			case strings.Contains(ln, normAr("وارد")) || strings.Contains(ln, normAr("رصيد")) || strings.Contains(ln, normAr("تحويل")) || strings.Contains(ln, "receipt") || strings.Contains(ln, "balance"):
+				sc -= 5
+			}
 			if sc > bs {
 				bs, sheet = sc, sh
 			}
@@ -994,7 +1002,7 @@ type sOut struct {
 	date       time.Time
 	task, cost string
 	remarks    string
-	noPrice    bool // 2.37: مالوش سعر — بيتنقل بالكمية والسعر فاضي وملحوظة في Remarks
+	noPrice    bool // 2.37: مالوش سعر — بيتنقل بالكمية والسعر 0 وملحوظة في Remarks
 }
 
 // 2.37: نوع الصنف اللي مالوش سعر (للملحوظة اللي بتظهر في PCS)
@@ -1181,7 +1189,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 				npOrder = append(npOrder, cat)
 			}
 			npCats[cat]++
-			revs = append(revs, sReview{"من غير سعر", "اتنقل لـ PCS بالكمية والسعر فاضي — " + cat, x, task, cost})
+			revs = append(revs, sReview{"من غير سعر", "اتنقل لـ PCS بالكمية والسعر 0 — " + cat, x, task, cost})
 		}
 		if x.Name == "" && sst.mapping.Cols["name"] >= 0 {
 			noName++
@@ -1263,7 +1271,10 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 			set(4, o.x.Unit)
 		}
 		set(5, o.x.Qty)
-		if !o.noPrice { // البند اللي مالوش سعر: Unit Cost و Amount فاضيين
+		if o.noPrice { // البند اللي مالوش سعر: Unit Cost و Amount = 0 (PCS بيرفض الخانات الفاضية — اتجرّب على سديل 7-12)
+			set(6, 0)
+			set(7, 0)
+		} else {
 			set(6, math.Round(o.x.unitCost()*1e6)/1e6)
 			set(7, math.Round(o.x.amount()*100)/100)
 		}
@@ -1321,7 +1332,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 	}
 	sum := [][]interface{}{{"البند", "القيمة"}, {"ملف المصدر", sst.srcName()}, {"تاريخ التحويل", time.Now().Format("2006-01-02 15:04")},
 		{"عدد البنود اللي اتنقلت", len(outs)}, {"إجمالي القيمة اللي اتنقلت", r2(oAmt)}, {"بنود مستبعدة — الكمية صفر", exQty},
-		{"بنود اتنقلت من غير سعر (السعر فاضي + ملحوظة)", npRows}, {"بنود مستبعدة — من غير تاريخ", exDate}, {"بنود اتنقلت من غير " + nameHdr, noName},
+		{"بنود اتنقلت من غير سعر (السعر 0 + ملحوظة)", npRows}, {"بنود مستبعدة — من غير تاريخ", exDate}, {"بنود اتنقلت من غير " + nameHdr, noName},
 		{"بنود اتنقلت من غير Task Code", noTask}, {}, {"الشهر", "عدد البنود", "القيمة"}}
 	mh := len(sum) - 1
 	for _, k := range keys {
