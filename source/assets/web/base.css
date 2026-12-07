@@ -4,7 +4,7 @@
 @font-face{font-family:"Plex";src:url(/assets/ibm-plex-sans-arabic-arabic-700-normal.woff2) format("woff2");font-weight:700;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:"Plex";src:url(/assets/ibm-plex-sans-arabic-latin-400-normal.woff2) format("woff2");font-weight:400;unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF,U+2212}
 @font-face{font-family:"Plex";src:url(/assets/ibm-plex-sans-arabic-latin-600-normal.woff2) format("woff2");font-weight:600 700;unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF,U+2212}
-@font-face{font-family:"Ruqaa";src:url(/assets/aref-ruqaa-arabic-700-normal.woff2) format("woff2");font-weight:700;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:"Ruqaa";src:url(/assets/aref-ruqaa-ink-arabic-700-normal.woff2) format("woff2");font-weight:700;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:"Amiri";src:url(/assets/amiri-arabic-700-normal.woff2) format("woff2");font-weight:700}
 *{box-sizing:border-box}
 html,body{margin:0}
