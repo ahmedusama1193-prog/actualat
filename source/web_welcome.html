@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <title>اكشوالات · Actualat</title>
 <link rel="icon" href="/assets/favicon.png">
-<link rel="stylesheet" href="/assets/base.css?v=49">
-<link rel="stylesheet" href="/assets/theme.css?v=49">
-<script>window.__lang='ar';</script>
-<script src="/assets/i18n.js?v=49"></script>
+<link rel="stylesheet" href="/assets/base.css?v=51">
+<link rel="stylesheet" href="/assets/theme.css?v=51">
+<script>
+// 2.38: «Ahmed_osama» ← «Ahmed Osama» عشان الترحيب يبان كاسم
+function prettyName(u){ return String(u).replace(/[_\.\-]+/g,' ').trim().replace(/\b[a-z]/g,c=>c.toUpperCase()); }
+window.__lang='ar';</script>
+<script src="/assets/i18n.js?v=51"></script>
 <style>
   html,body{height:100%;margin:0;overflow:hidden}
   body{display:grid;grid-template-columns:1fr 2fr;background:var(--bg)}
@@ -36,6 +39,9 @@
   .main{margin:auto;max-width:520px;width:100%}
   .hi{font-family:"ReemKufi","IBM Plex Sans Arabic",sans-serif;font-size:44px;line-height:1.15;margin:0;position:relative;padding-bottom:18px}
   .hi::after{content:"";position:absolute;bottom:0;inset-inline-start:0;width:64px;height:4px;background:var(--pri);transform:none}
+  .sig{display:flex;align-items:baseline;gap:10px;margin:14px 0 0;color:var(--muted)}
+  .sig .sigby{font-size:13.5px}
+  .sig .signame{font-family:"Ruqaa","Amiri",serif;font-weight:700;font-size:30px;line-height:1.3;color:var(--pri)}
   .date{color:var(--muted);margin:16px 0 34px;font-size:15px}
   .mon h2{font-size:14px;color:var(--muted);font-weight:600;margin:0 0 10px}
   .rows{border-top:1px solid var(--line2);margin-bottom:34px}
@@ -99,7 +105,8 @@
     <div class="note hidden" id="note">الحساب بيتحفظ على الجهاز ده بس. لو نسيت الباسورد، أي حساب تاني على نفس الجهاز يقدر يمسح حسابك ويعمله من جديد من الإعدادات.</div>
   </form>
   <div class="main hidden" id="homeV">
-    <h1 class="hi">أهلاً، <span id="who" translate="no"></span></h1>
+    <h1 class="hi">أهلاً يا <span id="who" translate="no"></span> 👋</h1>
+    <div class="sig"><span class="sigby">مع تحيات</span><span class="signame" translate="no">أحمد أسامة</span></div>
     <div class="date" id="date"></div>
     <div class="mon">
       <h2 id="monT">الشهر ده</h2>
@@ -166,7 +173,7 @@ async function doAuth(e){
 async function showHome(){
   inHome=true; $('authV').classList.add('hidden'); $('homeV').classList.remove('hidden'); $('foot').classList.remove('hidden');
   const en=ST.lang==='en', d=new Date();
-  $('who').textContent=ST.user||'';
+  $('who').textContent=prettyName(ST.user||'');
   $('date').textContent=en? d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) : `${AR_D[d.getDay()]} ${d.getDate()} ${AR_M[d.getMonth()]} ${d.getFullYear()}`;
   $('monT').textContent=en? d.toLocaleDateString('en-GB',{month:'long',year:'numeric'}) : `${T('الشهر ده')} — ${AR_M[d.getMonth()]}`;
   let runs=[]; try{ runs=(await (await fetch('/api/history/list',{method:'POST'})).json()).runs||[]; }catch(e){}
