@@ -1,6 +1,6 @@
 {
-  "version": "2.36",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/ef76a966eea06c826152ad710a5b05e715a55fe3/Actualat.exe",
-  "sha256": "cfada18d58f833106865682390788bebb8e6f7f0b7b5246f60984cf5f56bd246",
-  "notes": "تصليح الذاكرة المشتركة: البرنامج بقى يلاقي فولدر Actualat Memory حتى لو الشورتكت اتحط في Shortcuts. بعد التحديث افتح المستودعات ودوس «دوّر تاني» لو لسه مش متوصل، واختار مشروعك."
+  "version": "2.37",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/7c1742dc58e49198a94b7d4c2db674185755ef61/Actualat.exe",
+  "sha256": "d8ea32bfc7551947751652e765ad0fb7eaf277a48b3213fd384a28fd631fffe8",
+  "notes": "المستودعات: البنود اللي مالهاش سعر بقت بتتنقل لـ PCS بالكمية والسعر 0، ومعاها ملحوظة في Remarks (مثلاً: الخرسانات غير مسعرة). والبرنامج بقى يختار شيت «الصرف» لوحده لو الملف فيه وارد وصرف ورصيد."
 }
