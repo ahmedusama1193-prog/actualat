@@ -278,10 +278,11 @@ func (s *storeState) buildStockFile(tag string, cutoff time.Time, choice map[str
 	f := excelize.NewFile()
 	sh := "Data"
 	f.SetSheetName("Sheet1", sh)
-	hdr := []interface{}{"Resource Code", "Resource Name", "Unit", "Qty", "Unit Cost", "Amount", "Remarks"}
+	// PCS (Opening stock) بيقبل Cost Code اختياري — من غيره بيطلّع تحذير. Task Code مالوش مكان هنا (بيتحط وقت الصرف)
+	hdr := []interface{}{"Resource Code", "Resource Name", "Unit", "Qty", "Unit Cost", "Amount", "Cost Code", "Remarks"}
 	f.SetSheetRow(sh, "A1", &hdr)
 	hs, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}, Fill: excelize.Fill{Type: "pattern", Color: []string{"D9E7E2"}, Pattern: 1}})
-	f.SetCellStyle(sh, "A1", "G1", hs)
+	f.SetCellStyle(sh, "A1", "H1", hs)
 	rev := [][]interface{}{{"الكود", "الصنف", "الوحدة", "الرصيد", "متوسط سعر الرصيد", "متوسط سعر الصرف", "الفرق %", "السعر اللي اتاخد", "القيمة", "Task Code", "Cost Code", "ملاحظة"}}
 	monthLbl := arMonthLabel(tag)
 	n, noP, nIssue := 0, 0, 0
@@ -320,7 +321,7 @@ func (s *storeState) buildStockFile(tag string, cutoff time.Time, choice map[str
 			it.Task, it.Cost = tp.Code, cp.Code
 		}
 		amt := r2(p * it.Qty)
-		vals := []interface{}{it.Code, it.Name, it.Unit, it.Qty, p, amt, note}
+		vals := []interface{}{it.Code, it.Name, it.Unit, it.Qty, p, amt, it.Cost, note}
 		cellA, _ := excelize.CoordinatesToCellName(1, row)
 		f.SetSheetRow(sh, cellA, &vals)
 		row++
@@ -340,7 +341,7 @@ func (s *storeState) buildStockFile(tag string, cutoff time.Time, choice map[str
 		}
 		rev = append(rev, []interface{}{it.Code, it.Name, it.Unit, it.Qty, it.Price, ip, dp, took, amt, it.Task, it.Cost, note})
 	}
-	for i, w := range []float64{16, 48, 10, 12, 12, 14, 40} {
+	for i, w := range []float64{16, 48, 10, 12, 12, 14, 12, 40} {
 		cn, _ := excelize.ColumnNumberToName(i + 1)
 		f.SetColWidth(sh, cn, cn, w)
 	}
