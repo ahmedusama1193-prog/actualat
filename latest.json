@@ -1,6 +1,6 @@
 {
-  "version": "2.38",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/f0c58077ab7ecc1d5bf5696315a3648ee2e14e7d/Actualat.exe",
-  "sha256": "7ee1c7a90328ac63ef4dcd4ce50df10b4f1dfba1070c9966f288d6f3e88d3a43",
-  "notes": "أحمد أسامة يرحب بكم في اكشوالات 2.38 👋"
+  "version": "2.39",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/6a21e46a4ec70c41568219b10729ef39f36f3e33/Actualat.exe",
+  "sha256": "c7eeaf65197e7f1de6d48d18a8b6cb1e6c1420402ffd2db6d0973677fc042d95",
+  "notes": "أحمد أسامة يرحب بكم في اكشوالات 2.39 👋 — الجديد: ملف رصيد المخازن (Opening stock) بيطلع جنب ملف الصرف، ومقارنة سعر الرصيد بسعر الصرف."
 }
