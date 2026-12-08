@@ -225,6 +225,7 @@ type sRow struct {
 	Fill     float64 // سعر من أقرب شهر لنفس الصنف (لو لقى)
 	FillM    string  // الشهر اللي السعر جاي منه
 	FillName string  // لو السعر جه من صنف اسمه قريب (مش نفس الاسم بالظبط)
+	pxOrig   *pxSave // 2.39: السعر الأصلي لو اتغيّر لسعر الرصيد وقت التحويل
 	PriceBy  string  // "month" | "user" — مصدر السعر اللي اتحط
 	key      string
 }
@@ -257,6 +258,12 @@ type storeState struct {
 	outAmount float64
 	outLabel  string
 	lastStats map[string]interface{}
+	// 2.39: رصيد المخازن
+	stock      *stockSheet
+	stockOut   []byte
+	stockItems int
+	stockValue float64
+	stockCodes map[string][2]string
 }
 
 var sst = &storeState{}
@@ -992,6 +999,7 @@ func hStorePrepare(w http.ResponseWriter, r *http.Request) {
 		srcCount[g.Task.Src]++
 	}
 	writeJSON(w, 200, map[string]interface{}{"rows": len(sst.parsed), "amount": r2(total), "months": months, "noDate": noDate,
+		"stock":  func() interface{} { sst.loadStock(); return sst.stockInfo() }(),
 		"groups": groups, "codes": sst.cl, "links": codeLinks(sst.cl), "noPrice": noPrice, "priceFill": sst.fillSummary(), "unitFill": unitFill, "codesFrom": sst.clSrc, "autoSrc": srcCount,
 		"codeFix": map[string]int{"taskConverted": fixT, "costConverted": fixC, "taskCleared": clrT, "costCleared": clrC}})
 }
@@ -1045,6 +1053,8 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		NoDateDate string                       `json:"noDateDate"`
 		Codes      map[string]map[string]string `json:"codes"`
 		Prices     map[string]float64           `json:"prices"` // أسعار الأصناف اللي مالهاش سعر (بإيدك)
+		StockPx    map[string]string            `json:"stockChoice"` // 2.39: لكل صنف: issue / stock (والباقي كل شيت بسعره)
+		NoStock    bool                         `json:"noStock"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
 		fail(w, err)
@@ -1070,6 +1080,9 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sst.applyPrices(b.Prices)
+	restorePx := sst.applyStockChoice(b.StockPx)
+	defer restorePx()
+	sst.stockOut, sst.stockItems, sst.stockValue = nil, 0, 0
 	// احفظ الأكواد اللي اتراجعت
 	smem.mu.Lock()
 	for k, v := range b.Codes {
@@ -1149,7 +1162,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		}
 		shItems++
 		shQty += x.Qty
-		shAmt += x.amount()
+		shAmt += x.sheetAmount()
 		task, cost := x.Task, x.Cost
 		tSrc, cSrc := "sheet-col", "sheet-col"
 		if g := b.Codes[x.key]; g != nil {
@@ -1176,7 +1189,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		}
 		if x.Qty == 0 {
 			exQty++
-			exAmt += x.amount()
+			exAmt += x.sheetAmount()
 			revs = append(revs, sReview{"مستبعد", "الكمية صفر", x, task, cost})
 			continue
 		}
@@ -1241,10 +1254,15 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		fail(w, fmt.Errorf("مفيش ولا بند يتنقل في الشهور اللي اخترتها"))
 		return
 	}
-	var oQty, oAmt float64
+	var oQty, oAmt, oAmtSheet float64
+	pxRows := 0
 	for _, o := range outs {
 		oQty += o.x.Qty
 		oAmt += o.x.amount()
+		oAmtSheet += o.x.sheetAmount()
+		if o.x.pxOrig != nil {
+			pxRows++
+		}
 	}
 	// ------------------------------------------------ PCS file
 	f, err := excelize.OpenReader(bytes.NewReader(embStoreTemplate))
@@ -1432,6 +1450,40 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 	for _, l := range pu {
 		puAmt += l.Amt
 	}
+	// 2.39: رصيد المخازن (Opening stock)
+	var stockSum map[string]interface{}
+	if sst.stock != nil && !b.NoStock {
+		// الكود اللي اتحط فعلاً في ملف الصرف لكل صنف (عشان ملخص الرصيد حسب Task Code)
+		cnt := map[string]map[[2]string]float64{}
+		for _, o := range outs {
+			for _, k := range []string{stockKey(o.x.Code, o.x.label()), stockKey("", o.x.label())} {
+				if cnt[k] == nil {
+					cnt[k] = map[[2]string]float64{}
+				}
+				cnt[k][[2]string{o.task, o.cost}] += math.Abs(o.x.Qty)
+			}
+		}
+		sst.stockCodes = map[string][2]string{}
+		for k, m := range cnt {
+			var best [2]string
+			bq := -1.0
+			for c, q := range m {
+				if q > bq {
+					best, bq = c, q
+				}
+			}
+			sst.stockCodes[k] = best
+		}
+		lk := keys[len(keys)-1]
+		cut, _ := time.Parse("2006-01", lk)
+		cut = cut.AddDate(0, 1, -1)
+		so, srows, ssum, err := sst.buildStockFile(lk, cut, b.StockPx)
+		if err == nil && so != nil {
+			sst.stockOut, sst.stockItems, sst.stockValue = so, ssum["items"].(int), ssum["value"].(float64)
+			stockSum = ssum
+			put("الرصيد", srows, []float64{14, 44, 10, 10, 14, 14, 10, 12, 14, 12, 12, 40})
+		}
+	}
 	rv.DeleteSheet("Sheet1")
 	rb, _ := rv.WriteToBuffer()
 	rv.Close()
@@ -1448,7 +1500,9 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		bm = append(bm, map[string]interface{}{"label": arMonthLabel(k), "rows": byM[k].rows, "qty": r2(byM[k].qty), "amount": r2(byM[k].amt)})
 	}
 	writeJSON(w, 200, map[string]interface{}{
-		"match":      math.Abs(oAmt+exAmt-shAmt) < 0.01,
+		"match":      math.Abs(oAmtSheet+exAmt-shAmt) < 0.01,
+		"priceAdj":   map[string]interface{}{"rows": pxRows, "amount": r2(oAmt - oAmtSheet)},
+		"stock":      stockSum,
 		"sheetItems": shItems, "sheetQty": r2(shQty), "sheetAmount": r2(shAmt),
 		"items": len(outs), "qty": r2(oQty), "amount": r2(oAmt), "byMonth": bm,
 		"noRate": noRate, "noTask": noTask, "noCost": noCost, "excluded": exQty + exCost, "excludedNoDate": exDate,
@@ -1529,6 +1583,7 @@ func registerStore(mux *http.ServeMux) {
 	mux.HandleFunc("/api/prepare", sSafe(hStorePrepare))
 	mux.HandleFunc("/api/convert", sSafe(hStoreConvert))
 	mux.HandleFunc("/api/save", sSafe(hStoreSave))
+	mux.HandleFunc("/api/store/save-stock", sSafe(hStoreSaveStock))
 	mux.HandleFunc("/api/store/price-file", sSafe(hStorePriceFile))
 	mux.HandleFunc("/api/store/no-price-export", sSafe(hStoreNoPriceExport))
 	mux.HandleFunc("/api/reset-memory", sSafe(hStoreReset))

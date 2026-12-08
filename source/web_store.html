@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>المستودعات</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/assets/base.css?v=52">
-<link rel="stylesheet" href="/assets/theme.css?v=52">
-<script src="/assets/i18n.js?v=52"></script>
+<link rel="stylesheet" href="/assets/base.css?v=53">
+<link rel="stylesheet" href="/assets/theme.css?v=53">
+<script src="/assets/i18n.js?v=53"></script>
 <script src="/assets/share-bar.js?v=50"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();window.__cur=(function(){try{return parent.__cur??'ج.م'}catch(e){return 'ج.م'}})();</script>
 <style>
@@ -60,6 +60,17 @@
   #cf .cff{display:flex;gap:8px;align-items:center;padding:10px;border-top:1px solid var(--line)}
   #cf .cff .grow{flex:1}
   #cf .cff .btn{height:auto!important;min-height:0!important;padding:6px 14px!important;font-size:13px!important}
+  /* 2.39: رصيد المخازن */
+  #stockBox{border:1px solid var(--line2);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  #stockBox h3{margin:0 0 6px;font-size:15px}
+  #stockBox .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+  #stockBox .bar input[type=number]{width:70px;height:30px;padding:0 6px!important}
+  #stockBox table{width:100%;font-size:13px}
+  #stockBox td.n,#stockBox th.n{text-align:end;font-variant-numeric:tabular-nums;direction:ltr}
+  #stockBox .big{color:var(--bad);font-weight:600} #stockBox .small2{color:var(--warn)}
+  #stockBox select{min-width:140px;height:30px;font:inherit;font-size:12.5px;background:transparent;color:var(--ink);border:1px solid var(--line2);border-radius:6px}
+  #stockBox select option{background:var(--card);color:var(--ink)}
+  #stockBox .scroll{max-height:420px}
   /* 2.15: شاشة منبثقة */
   .modal{position:fixed;inset:0;z-index:60;background:rgba(8,12,10,.55);display:flex;align-items:center;justify-content:center;padding:28px}
   .modal.hidden{display:none}
@@ -151,6 +162,7 @@
 
   <!-- 5 -->
   <div id="s5" class="card hidden">
+    <div id="stockBox" class="hidden"></div>
     <div class="row"><button id="go" class="btn" onclick="convert()">تحويل</button></div>
     <div id="err5" class="err"></div>
     <div id="result" class="hidden" style="margin-top:16px">
@@ -158,9 +170,14 @@
       <table id="recon" style="max-width:720px"></table>
       <div id="resNotes" class="small muted" style="margin:8px 0 14px"></div>
       <div class="row">
-        <button class="btn" onclick="saveFile()">حفظ ملف PCS… (اختار المكان)</button>
+        <button class="btn" onclick="saveFile()">حفظ ملف الصرف… (Issues before the cut-off)</button>
         <span id="saved" class="ok"></span>
       </div>
+      <div class="row hidden" id="stockSaveRow" style="margin-top:10px">
+        <button class="btn" onclick="saveStock()">حفظ ملف الرصيد… (Opening stock)</button>
+        <span id="savedStock" class="ok"></span>
+      </div>
+      <div id="stockNote" class="small" style="margin-top:6px"></div>
     </div>
   </div>
 
@@ -305,6 +322,7 @@ async function prepare(){
         `<div class="muted">كل الأكواد اللي اتحطت هتلاقيها في ملف المراجعة (شيت «الأكواد»). قايمة الأكواد: ${prep.codesFrom==='file'?'من الملف نفسه':'آخر قايمة استخدمتها'} (${prep.codes.task.length} Task · ${prep.codes.cost.length} Cost)</div>`+(prep.codeFix&&(prep.codeFix.taskConverted+prep.codeFix.costConverted+prep.codeFix.taskCleared+prep.codeFix.costCleared)?`<div style="color:var(--warn)">أكواد في الشيت مش في قايمة PCS الجديدة: اتحوّل ${prep.codeFix.taskConverted+prep.codeFix.costConverted} كود لرقمه الجديد، و${prep.codeFix.taskCleared+prep.codeFix.costCleared} اتشال والبرنامج كوّده.</div>`:'');
       hide('codesBox'); setFilter('all'); show('s4');
     } else hide('s4');
+    renderStock();
     show('s5'); hide('result');
     $('s3').scrollIntoView({behavior:'smooth'});
   }catch(e){ err('err2',e.message); }
@@ -635,7 +653,7 @@ async function convert(skipCheck){
   if(!skipCheck && npLeft().length){ showNoPrice(true); return; }
   err('err5'); $('saved').textContent='';
   const months=[...document.querySelectorAll('#months input:checked')].map(i=>i.value);
-  const body={months,codes:{},prices};
+  const body={months,codes:{},prices,stockChoice:stockChoiceBody(),noStock:!!(prep.stock&&$('stOn')&&!$('stOn').checked)};
   const on=$('ndOn'); if(on&&on.checked) body.noDateDate=$('ndDate').value;
   // الأكواد اللي انت غيرتها بس — الباقي البرنامج بيكوّده لوحده
   groups.forEach(g=>{ if(g.edited) body.codes[g.key]={task:g.t||'',cost:g.c||''}; });
@@ -647,6 +665,7 @@ async function convert(skipCheck){
     $('recon').innerHTML=`<tr><th></th><th>عدد البنود</th><th>إجمالي الكمية</th><th>إجمالي القيمة</th></tr>
       <tr><td>شيت المخازن</td><td class="n">${fmt(j.sheetItems)}</td><td class="n">${fmt(j.sheetQty)}</td><td class="n">${fmt(j.sheetAmount)}</td></tr>
       <tr><td>ملف PCS</td><td class="n">${fmt(j.items)}</td><td class="n">${fmt(j.qty)}</td><td class="n">${fmt(j.amount)}</td></tr>`+
+      (j.priceAdj&&j.priceAdj.rows?`<tr class="small"><td style="color:var(--warn)">${T('فرق بسبب اختيار سعر الرصيد')}</td><td class="n">${fmt(j.priceAdj.rows)}</td><td></td><td class="n">${fmt(j.priceAdj.amount)}</td></tr>`:'')+
       (j.byMonth||[]).map(m=>`<tr class="small"><td class="muted">${esc(m.label)}</td><td class="n">${fmt(m.rows)}</td><td class="n">${fmt(m.qty)}</td><td class="n">${fmt(m.amount)}</td></tr>`).join('');
     const notes=[];
     if(j.unpriced&&j.unpriced.items) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.unpriced.items)} ${T('بند من غير سعر اتنقلوا لـ PCS بالكمية والسعر 0، ومكتوب في Remarks إنهم غير مسعرين')}: ${(j.unpriced.cats||[]).map(c=>`${esc(c.label)} (${fmt(c.rows)})`).join(' · ')}</span>`);
@@ -657,7 +676,12 @@ async function convert(skipCheck){
     if(j.noTask) notes.push(`${fmt(j.noTask)} بند من غير Task Code.`);
     if(j.noCost) notes.push(`${fmt(j.noCost)} بند من غير Cost Code.`);
     if(j.previous&&j.previous.length) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>الفترة دي اتصدّرت قبل كده ${j.previous.length} مرة (آخر مرة ${esc(j.previous[0].created)}) — اتأكد إنك مش هتستوردها في PCS مرتين.</span>`);
+    if(j.priceAdj&&j.priceAdj.rows) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.priceAdj.rows)} ${T('بند صرف خدوا سعر الرصيد (اختيارك) — قيمة الصرف في ملف PCS اتغيرت بـ')} ${fmt(j.priceAdj.amount)} ${T('عن الشيت')}</span>`);
     $('resNotes').innerHTML=notes.join('<br>');
+    const st=j.stock;
+    $('stockSaveRow').classList.toggle('hidden',!st); $('savedStock').textContent='';
+    $('stockNote').innerHTML=st?`<b>${T('ملف الرصيد')}:</b> ${fmt(st.items)} ${T('صنف بقيمة')} <b>${fmt(st.value)}</b> · ${T('تاريخ القطع')} <b class="n">${esc(st.cutoff)}</b>`+(st.noPrice?` · <span style="color:var(--warn)">${fmt(st.noPrice)} ${T('صنف من غير سعر (اتكتبوا 0 ومعاهم ملحوظة)')}</span>`:'')+(st.fromIssue?` · ${fmt(st.fromIssue)} ${T('صنف خدوا سعر الصرف')}`:'')+
+      `<div style="color:var(--warn);margin-top:4px"><i class="ic warn"></i>${T('في PCS: امسح رصيد الشهر اللي فات (Undo في تاب Opening stock) قبل ما ترفع الملف ده، عشان الرصيد مايتجمعش.')}</div>`:'';
     show('result'); $('result').scrollIntoView({behavior:'smooth'});
   }catch(e){ err('err5',e.message); }
   $('go').disabled=false; busy(false);
@@ -667,6 +691,53 @@ async function saveFile(){
     if(j.path){ $('saved').innerHTML='<i class="ic ok"></i>اتحفظ: '+esc(j.path)+' <button class="btn openf" onclick="openF('+JSON.stringify(j.path).replace(/"/g,'&quot;')+')">افتح الفولدر</button><br><span class="muted small">وملف المراجعة جنبه، واتسجل في السجل.</span>'+(j.dbNote?'<br><span style="color:var(--bad)">'+esc(j.dbNote)+'</span>':''); } }
   catch(e){ $('saved').textContent=e.message; }
 }
+async function saveStock(){
+  try{ const j=await api('/api/store/save-stock');
+    if(j.path){ $('savedStock').innerHTML='<i class="ic ok"></i>اتحفظ: '+esc(j.path)+' <button class="btn openf" onclick="openF('+JSON.stringify(j.path).replace(/"/g,'&quot;')+')">افتح الفولدر</button>'; } }
+  catch(e){ $('savedStock').textContent=e.message; }
+}
+
+// ---------- 2.39: رصيد المخازن + مقارنة الأسعار ----------
+let stChoice={}, stFilter='big';
+function stTh(){ const v=parseFloat(($('stTh')||{}).value); return v>0?v:5; }
+function stLevel(it){ const d=Math.abs(it.diffP||0); return d>=stTh()?'big':(d>=0.05?'small':''); }
+function stockChoiceBody(){ const o={}; Object.keys(stChoice).forEach(k=>{ if(stChoice[k]!=='each') o[k]=stChoice[k]; }); return o; }
+function renderStock(){
+  const st=prep.stock, box=$('stockBox');
+  if(!st){ box.classList.add('hidden'); return; }
+  stChoice={};
+  box.classList.remove('hidden');
+  box.innerHTML=`<h3>${T('رصيد المخازن (On-hand stock)')}</h3>
+    <div class="small">${T('لقيت شيت')} «<b translate="no">${esc(st.sheet)}</b>»: <b>${fmt(st.items)}</b> ${T('صنف ليهم رصيد بقيمة')} <b>${fmt(st.value)}</b>`+(st.noPrice?` · <span style="color:var(--warn)">${fmt(st.noPrice)} ${T('من غير سعر')}</span>`:'')+`</div>
+    <label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="stOn" checked> ${T('طلّع ملف رصيد لـ PCS (Opening stock) جنب ملف الصرف')}</label>
+    <div id="stCmp"></div>`;
+  renderStockCmp();
+}
+function renderStockCmp(){
+  const st=prep.stock, L=st.compare||[];
+  if(!L.length){ $('stCmp').innerHTML=`<div class="small ok" style="margin-top:8px"><i class="ic ok"></i>${T('أسعار الرصيد والصرف متطابقة في كل الأصناف المشتركة')}</div>`; return; }
+  const nb=L.filter(i=>stLevel(i)==='big').length, ns=L.filter(i=>stLevel(i)==='small').length;
+  if(stFilter==='big'&&!nb) stFilter=ns?'small':'all';
+  const V=L.filter(i=>stFilter==='all'||stLevel(i)===stFilter);
+  const opt=(k,v,t)=>`<option value="${v}"${(stChoice[k]||'each')===v?' selected':''}>${t}</option>`;
+  $('stCmp').innerHTML=`<div class="bar">
+      <b class="small">${T('مقارنة سعر الرصيد بسعر الصرف')}</b>
+      <span class="chip${stFilter==='big'?' on':''}" onclick="stFilter='big';renderStockCmp()">${T('فرق كبير')} (${nb})</span>
+      <span class="chip${stFilter==='small'?' on':''}" onclick="stFilter='small';renderStockCmp()">${T('فرق بسيط')} (${ns})</span>
+      <span class="chip${stFilter==='all'?' on':''}" onclick="stFilter='all';renderStockCmp()">${T('الكل')} (${L.length})</span>
+      <span class="small muted">${T('الفرق الكبير من')}</span><input type="number" id="stTh" min="0.1" step="0.5" value="${stTh()}" onchange="renderStockCmp()"><span class="small muted">%</span>
+    </div>
+    <div class="bar small"><span class="muted">${T('للأصناف الظاهرة')}:</span>
+      <button class="btn sec" onclick="stBulk('each')">${T('سيب كل شيت بسعره')}</button>
+      <button class="btn sec" onclick="stBulk('issue')">${T('خد سعر الصرف')}</button>
+      <button class="btn sec" onclick="stBulk('stock')">${T('خد سعر الرصيد')}</button></div>
+    <div class="muted small" style="margin-bottom:6px">${T('«سعر الصرف» بيتحط في ملف الرصيد بس. «سعر الرصيد» بيغيّر سعر بنود الصرف في ملف PCS (وقيمته هتختلف عن الشيت). «كل شيت بسعره» = من غير تغيير.')}</div>
+    <div class="scroll"><table><thead><tr><th>${T('الكود')}</th><th>${T('الصنف')}</th><th class="n">${T('الرصيد')}</th><th class="n">${T('سعر الرصيد')}</th><th class="n">${T('سعر الصرف')}</th><th class="n">${T('الفرق')}</th><th>${T('خد أنهي سعر')}</th></tr></thead><tbody>`+
+    V.map(it=>{ const lv=stLevel(it); return `<tr><td translate="no" class="n">${esc(it.code)}</td><td translate="no">${esc(it.name)}</td><td class="n">${fmt(it.qty)}</td><td class="n">${fmt(+it.price.toFixed(2))}</td><td class="n">${fmt(+it.issueP.toFixed(2))}</td>
+      <td class="n ${lv==='big'?'big':'small2'}">${it.diffP>0?'+':''}${it.diffP.toFixed(1)}%<div class="small muted">${lv==='big'?T('كبير'):T('بسيط')}</div></td>
+      <td><select data-k="${esc(it.key)}" onchange="stChoice[this.dataset.k]=this.value">${opt(it.key,'each',T('كل شيت بسعره'))}${opt(it.key,'issue',T('سعر الصرف'))}${opt(it.key,'stock',T('سعر الرصيد'))}</select></td></tr>`; }).join('')+`</tbody></table></div>`;
+}
+function stBulk(v){ const L=(prep.stock.compare||[]).filter(i=>stFilter==='all'||stLevel(i)===stFilter); L.forEach(i=>stChoice[i.key]=v); renderStockCmp(); }
 async function openF(p){ try{ await api('/api/open-folder',{path:p}); }catch(e){} }
 </script>
 <script>ShareBar.mount('shareBar',{kinds:['store.code','store.section']});</script>

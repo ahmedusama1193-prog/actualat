@@ -76,9 +76,9 @@ html[data-theme=light] .busy{background:rgba(243,244,246,.75)!important}
 .tbl tr:last-child td{border-bottom:none!important}
 .badge{display:inline-block;border-radius:999px;padding:4px 14px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid transparent}
 .badge.ipc{color:#ffb27a;background:rgba(var(--pri-rgb),.14);border-color:rgba(var(--pri-rgb),.6);box-shadow:0 0 12px rgba(var(--pri-rgb),.18)}
-.badge.store{color:#7fe3d4;background:rgba(var(--sec-rgb),.14);border-color:rgba(var(--sec-rgb),.5)}
+.badge.store,.badge.stock{color:#7fe3d4;background:rgba(var(--sec-rgb),.14);border-color:rgba(var(--sec-rgb),.5)}
 html[data-theme=light] .badge.ipc{color:#a8481f;box-shadow:none}
-html[data-theme=light] .badge.store{color:#1f5c4a}
+html[data-theme=light] .badge.store,html[data-theme=light] .badge.stock{color:#1f5c4a}
 .badge.fin{color:#c9b7f2;background:rgba(150,120,220,.14);border-color:rgba(150,120,220,.5)}
 html[data-theme=light] .badge.fin{color:#5b3f9e}
 .badge.boq,.badge.res{color:#e8c27a;background:rgba(200,160,60,.14);border-color:rgba(200,160,60,.5)}
