@@ -108,6 +108,7 @@
       <span class="muted">· صف العناوين:</span><input id="hdrRow" type="number" min="1" style="width:70px" onchange="changeSheet(true)">
     </div>
     <div id="filesNote" class="small hidden" style="margin-top:10px"></div>
+    <div id="stockSheetNote" class="small hidden" style="margin-top:10px;padding:10px 12px;border:1px solid var(--warn);border-radius:10px"></div>
     <div id="err1" class="err"></div>
   </div>
 
@@ -242,6 +243,13 @@ function showInfo(j){
   } else hide('filesNote');
   $('sheetSel').innerHTML=j.sheets.map(s=>`<option ${s===j.sheet?'selected':''}>${esc(s)}</option>`).join('');
   $('hdrRow').value=j.headerRow+1;
+  // 2.40: اختار شيت الرصيد بدل الصرف؟ الرصيد بيتقري لوحده — الشيت هنا لازم يبقى الصرف
+  const isStock=/رصيد|stock|balance/i.test(j.sheet||''), issueSh=(j.sheets||[]).find(x=>/صرف|منصرف|issue/i.test(x));
+  if(isStock){
+    $('stockSheetNote').innerHTML=`<i class="ic warn"></i><b>${T('ده شيت الرصيد')}</b> — ${T('مش محتاج تختاره هنا ولا محتاج تاريخ. اختار شيت الصرف، والبرنامج بيقرا شيت الرصيد لوحده ويطلّعلك ملف Opening stock جنب ملف الصرف (هتلاقيه في الخطوة الأخيرة قبل «تحويل»).')}`+
+      (issueSh?` <button class="btn" style="margin-inline-start:8px" onclick="$('sheetSel').value=${JSON.stringify(issueSh).replace(/"/g,'&quot;')};changeSheet()">${T('ارجع لشيت')} «${esc(issueSh)}»</button>`:'');
+    show('stockSheetNote');
+  } else hide('stockSheetNote');
   show('fileRow');
   const vill=j.headers.filter(h=>h.villa);
   $('villaNote').innerHTML = vill.length ? `<i class="ic ok"></i>${T('عمود التوجيه على الفيلا اتحط في الملاحظات لوحده:')} <b translate="no">${esc(vill.map(h=>h.name).join('، '))}</b>` : '';
