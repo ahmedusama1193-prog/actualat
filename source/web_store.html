@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>المستودعات</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/assets/base.css?v=54">
-<link rel="stylesheet" href="/assets/theme.css?v=54">
-<script src="/assets/i18n.js?v=54"></script>
+<link rel="stylesheet" href="/assets/base.css?v=55">
+<link rel="stylesheet" href="/assets/theme.css?v=55">
+<script src="/assets/i18n.js?v=55"></script>
 <script src="/assets/share-bar.js?v=50"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();window.__cur=(function(){try{return parent.__cur??'ج.م'}catch(e){return 'ج.م'}})();</script>
 <style>
@@ -748,7 +748,7 @@ function renderOutliers(){
 function renderStock(){
   const st=prep.stock, box=$('stockBox');
   if(!st){ box.classList.add('hidden'); return; }
-  stChoice={};
+  stChoice={}; stSel=new Set(); stQ=''; stLast=-1;
   box.classList.remove('hidden');
   box.innerHTML=`<h3>${T('رصيد المخازن (On-hand stock)')}</h3>
     <div class="small">${T('لقيت شيت')} «<b translate="no">${esc(st.sheet)}</b>»: <b>${fmt(st.items)}</b> ${T('صنف ليهم رصيد بقيمة')} <b>${fmt(st.value)}</b>`+(st.noPrice?` · <span style="color:var(--warn)">${fmt(st.noPrice)} ${T('من غير سعر')}</span>`:'')+`</div>
@@ -761,7 +761,11 @@ function renderStockCmp(){
   if(!L.length){ $('stCmp').innerHTML=`<div class="small ok" style="margin-top:8px"><i class="ic ok"></i>${T('أسعار الرصيد والصرف متطابقة في كل الأصناف المشتركة')}</div>`; return; }
   const nb=L.filter(i=>stLevel(i)==='big').length, ns=L.filter(i=>stLevel(i)==='small').length;
   if(stFilter==='big'&&!nb) stFilter=ns?'small':'all';
-  const V=L.filter(i=>stFilter==='all'||stLevel(i)===stFilter);
+  const q=normQ(stQ);
+  const V=L.filter(i=>(stFilter==='all'||stLevel(i)===stFilter) && (!q || normQ(i.name+' '+i.code).includes(q)));
+  stVis=V;
+  const nSel=[...stSel].filter(k=>L.some(i=>i.key===k)).length, allOn=V.length&&V.every(i=>stSel.has(i.key));
+  const cnt={each:0,issue:0,stock:0}; L.forEach(i=>cnt[stChoice[i.key]||'each']++);
   const opt=(k,v,t)=>`<option value="${v}"${(stChoice[k]||'each')===v?' selected':''}>${t}</option>`;
   $('stCmp').innerHTML=`<div class="bar">
       <b class="small">${T('مقارنة سعر الرصيد بسعر الصرف')}</b>
@@ -770,16 +774,39 @@ function renderStockCmp(){
       <span class="chip${stFilter==='all'?' on':''}" onclick="stFilter='all';renderStockCmp()">${T('الكل')} (${L.length})</span>
       <span class="small muted">${T('الفرق الكبير من')}</span><input type="number" id="stTh" min="0.1" step="0.5" value="${stTh()}" onchange="renderStockCmp()"><span class="small muted">%</span>
     </div>
-    <div class="bar small"><span class="muted">${T('للأصناف الظاهرة')}:</span>
+    <div class="bar small"><input id="stQ" placeholder="${T('دوّر بالاسم أو الكود')}" value="${esc(stQ)}" oninput="stQ=this.value;renderStockCmp();const e=$('stQ');e.focus();e.setSelectionRange(e.value.length,e.value.length)" style="height:30px;min-width:220px;padding:0 8px">
+      <span class="muted">${T('الاختيارات')}: ${T('كل شيت بسعره')} ${fmt(cnt.each)} · ${T('سعر الصرف')} ${fmt(cnt.issue)} · ${T('سعر الرصيد')} ${fmt(cnt.stock)}</span></div>
+    <div class="bar small" style="${nSel?'background:var(--line);border-radius:8px;padding:6px 8px':''}">
+      <span><b>${T('المعلّمين')} (${fmt(nSel)})</b>:</span>
+      <button class="btn${nSel?'':' sec'}" ${nSel?'':'disabled'} onclick="stSelBulk('stock')">${T('خد سعر الرصيد')}</button>
+      <button class="btn${nSel?'':' sec'}" ${nSel?'':'disabled'} onclick="stSelBulk('issue')">${T('خد سعر الصرف')}</button>
+      <button class="btn sec" ${nSel?'':'disabled'} onclick="stSelBulk('each')">${T('سيب كل شيت بسعره')}</button>
+      <button class="btn sec" ${nSel?'':'disabled'} onclick="stSel.clear();renderStockCmp()">${T('شيل العلامات')}</button>
+</div>
+    <div class="bar small">
+      <span class="muted">${T('أو للأصناف الظاهرة كلها')} (${fmt(stVis.length)}):</span>
       <button class="btn sec" onclick="stBulk('each')">${T('سيب كل شيت بسعره')}</button>
       <button class="btn sec" onclick="stBulk('issue')">${T('خد سعر الصرف')}</button>
       <button class="btn sec" onclick="stBulk('stock')">${T('خد سعر الرصيد')}</button></div>
+    <div class="muted small" style="margin-bottom:6px">${T('علّم على الأصناف اللي عايزها (Shift + كليك بيعلّم كل اللي بين صنفين)، وبعدين اختار السعر مرة واحدة.')}</div>
     <div class="muted small" style="margin-bottom:6px">${T('«سعر الصرف» بيتحط في ملف الرصيد بس. «سعر الرصيد» بيغيّر سعر بنود الصرف في ملف PCS (وقيمته هتختلف عن الشيت). «كل شيت بسعره» = من غير تغيير.')}</div>
-    <div class="scroll"><table><thead><tr><th>${T('الكود')}</th><th>${T('الصنف')}</th><th class="n">${T('الرصيد')}</th><th class="n">${T('سعر الرصيد')}</th><th class="n">${T('سعر الصرف')}</th><th class="n">${T('الفرق')}</th><th>${T('خد أنهي سعر')}</th></tr></thead><tbody>`+
-    V.map(it=>{ const lv=stLevel(it); return `<tr><td translate="no" class="n">${esc(it.code)}</td><td translate="no">${esc(it.name)}</td><td class="n">${fmt(it.qty)}</td><td class="n">${fmt(+it.price.toFixed(2))}</td><td class="n">${fmt(+it.issueP.toFixed(2))}</td>
+    <div class="scroll"><table><thead><tr><th style="width:28px"><input type="checkbox" title="${T('علّم على الظاهرين')}" ${allOn?'checked':''} onchange="stSelAll(this.checked)"></th><th>${T('الكود')}</th><th>${T('الصنف')}</th><th class="n">${T('الرصيد')}</th><th class="n">${T('سعر الرصيد')}</th><th class="n">${T('سعر الصرف')}</th><th class="n">${T('الفرق')}</th><th>${T('خد أنهي سعر')}</th></tr></thead><tbody>`+
+    V.map((it,ix)=>{ const lv=stLevel(it), ch=stChoice[it.key]||'each'; return `<tr style="${stSel.has(it.key)?'background:var(--line)':''}"><td><input type="checkbox" ${stSel.has(it.key)?'checked':''} onclick="stSelRow(event,${ix})"></td><td translate="no" class="n">${esc(it.code)}</td><td translate="no">${esc(it.name)}</td><td class="n">${fmt(it.qty)}</td><td class="n">${fmt(+it.price.toFixed(2))}</td><td class="n">${fmt(+it.issueP.toFixed(2))}</td>
       <td class="n ${lv==='big'?'big':'small2'}">${it.diffP>0?'+':''}${it.diffP.toFixed(1)}%<div class="small muted">${lv==='big'?T('كبير'):T('بسيط')}</div></td>
-      <td><select data-k="${esc(it.key)}" onchange="stChoice[this.dataset.k]=this.value">${opt(it.key,'each',T('كل شيت بسعره'))}${opt(it.key,'issue',T('سعر الصرف'))}${opt(it.key,'stock',T('سعر الرصيد'))}</select></td></tr>`; }).join('')+`</tbody></table></div>`;
+      <td><select data-k="${esc(it.key)}" style="${ch==='stock'?'color:var(--warn)':ch==='issue'?'color:var(--ok, #5aa)':''}" onchange="stChoice[this.dataset.k]=this.value;renderStockCmp()">${opt(it.key,'each',T('كل شيت بسعره'))}${opt(it.key,'issue',T('سعر الصرف'))}${opt(it.key,'stock',T('سعر الرصيد'))}</select></td></tr>`; }).join('')+`</tbody></table></div>`;
 }
+// 2.42: تعليم كذا صنف وإدّيهم سعر واحد
+let stSel=new Set(), stQ='', stLast=-1, stVis=[];
+function normQ(s){ return String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim(); }
+function stSelRow(e,ix){
+  const it=stVis[ix]; if(!it) return;
+  const on=e.target.checked;
+  if(e.shiftKey && stLast>=0){ const a=Math.min(stLast,ix), b=Math.max(stLast,ix); for(let i=a;i<=b;i++) on?stSel.add(stVis[i].key):stSel.delete(stVis[i].key); }
+  else on?stSel.add(it.key):stSel.delete(it.key);
+  stLast=ix; renderStockCmp();
+}
+function stSelAll(on){ stVis.forEach(i=>on?stSel.add(i.key):stSel.delete(i.key)); renderStockCmp(); }
+function stSelBulk(v){ stSel.forEach(k=>stChoice[k]=v); stSel.clear(); stLast=-1; renderStockCmp(); }
 function stBulk(v){ const L=(prep.stock.compare||[]).filter(i=>stFilter==='all'||stLevel(i)===stFilter); L.forEach(i=>stChoice[i.key]=v); renderStockCmp(); }
 async function openF(p){ try{ await api('/api/open-folder',{path:p}); }catch(e){} }
 </script>
