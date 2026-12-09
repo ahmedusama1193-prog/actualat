@@ -56,7 +56,7 @@ var storeAliases = map[string][]string{
 	"qty":     {"qty", "quantity", "الكميه", "الكمية", "الكميه المنصرفه", "الكمية المنصرفة", "كميه"},
 	"rate":    {"unit cost", "unit price", "rate", "price", "سعر الوحده", "سعر الوحدة", "السعر", "الفئه", "الفئة"},
 	"rate2":   {"rate assumed", "سعر تقديري", "متوسط السعر"},
-	"section": {"task description", "القسم", "البند", "work package description"},
+	"section": {"task description", "القسم", "البند", "work package description", "جهة الصرف"},
 	"amount":  {"amount", "total", "value", "القيمه", "القيمة", "الاجمالي", "الإجمالي"},
 	"task":    {"task code", "تاسك كود", "كود البند"},
 	"cost":    {"cost code", "كوست كود", "كود التكلفه", "كود التكلفة"},
@@ -995,6 +995,7 @@ func hStorePrepare(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]interface{}{"rows": len(sst.parsed), "amount": r2(total), "months": months, "noDate": noDate,
 		"stock":  func() interface{} { sst.loadStock(); return sst.stockInfo() }(),
+		"outliers": outlierSummary(sst.findOutliers()),
 		"groups": groups, "codes": sst.cl, "links": codeLinks(sst.cl), "noPrice": noPrice, "priceFill": sst.fillSummary(), "unitFill": unitFill, "codesFrom": sst.clSrc, "autoSrc": srcCount,
 		"codeFix": map[string]int{"taskConverted": fixT, "costConverted": fixC, "taskCleared": clrT, "costCleared": clrC}})
 }
@@ -1050,6 +1051,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		Prices     map[string]float64           `json:"prices"` // أسعار الأصناف اللي مالهاش سعر (بإيدك)
 		StockPx    map[string]string            `json:"stockChoice"` // 2.39: لكل صنف: issue / stock (والباقي كل شيت بسعره)
 		NoStock    bool                         `json:"noStock"`
+		FixOut     bool                         `json:"fixOutliers"` // 2.41: صحّح الأسعار الشاذة بالسعر المعتاد
 	}
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
 		fail(w, err)
@@ -1077,6 +1079,11 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 	sst.applyPrices(b.Prices)
 	restorePx := sst.applyStockChoice(b.StockPx)
 	defer restorePx()
+	outl := sst.findOutliers() // 2.41
+	if b.FixOut {
+		restoreOut := sst.applyOutlierFix(outl)
+		defer restoreOut()
+	}
 	sst.stockOut, sst.stockItems, sst.stockValue = nil, 0, 0
 	// احفظ الأكواد اللي اتراجعت
 	smem.mu.Lock()
@@ -1439,6 +1446,17 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 		}
 		put("الأسعار", pr, []float64{14, 44, 10, 10, 12, 14, 14, 22})
 	}
+	if len(outl) > 0 { // 2.41
+		st := "زي ما هو في الشيت"
+		if b.FixOut {
+			st = "اتصحح للسعر المعتاد"
+		}
+		orr := [][]interface{}{{"الشهر", "الملف", "كود الصنف", "الصنف", "الوحدة", "الكمية", "السعر في الشيت", "السعر المعتاد (وسيط باقي الشهور)", "الفرق في القيمة", "الحالة"}}
+		for _, o := range outl {
+			orr = append(orr, []interface{}{o.Month, o.File, o.Code, o.Name, o.Unit, o.Qty, o.Price, o.Usual, o.Diff, st})
+		}
+		put("أسعار شاذة", orr, []float64{14, 26, 14, 44, 10, 10, 14, 18, 14, 20})
+	}
 	for _, l := range pm {
 		pmAmt += l.Amt
 	}
@@ -1497,6 +1515,7 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]interface{}{
 		"match":      math.Abs(oAmtSheet+exAmt-shAmt) < 0.01,
 		"priceAdj":   map[string]interface{}{"rows": pxRows, "amount": r2(oAmt - oAmtSheet)},
+		"outliers":   map[string]interface{}{"rows": len(outl), "fixed": b.FixOut, "diff": r2(outlierSummary(outl)["diff"].(float64))},
 		"stock":      stockSum,
 		"sheetItems": shItems, "sheetQty": r2(shQty), "sheetAmount": r2(shAmt),
 		"items": len(outs), "qty": r2(oQty), "amount": r2(oAmt), "byMonth": bm,

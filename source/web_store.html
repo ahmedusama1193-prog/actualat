@@ -163,6 +163,7 @@
 
   <!-- 5 -->
   <div id="s5" class="card hidden">
+    <div id="outBox" class="hidden" style="border:1px solid var(--line2);border-radius:12px;padding:14px 16px;margin-bottom:14px"></div>
     <div id="stockBox" class="hidden"></div>
     <div class="row"><button id="go" class="btn" onclick="convert()">تحويل</button></div>
     <div id="err5" class="err"></div>
@@ -350,7 +351,7 @@ async function prepare(){
         `<div class="muted">كل الأكواد اللي اتحطت هتلاقيها في ملف المراجعة (شيت «الأكواد»). قايمة الأكواد: ${prep.codesFrom==='file'?'من الملف نفسه':'آخر قايمة استخدمتها'} (${prep.codes.task.length} Task · ${prep.codes.cost.length} Cost)</div>`+(prep.codeFix&&(prep.codeFix.taskConverted+prep.codeFix.costConverted+prep.codeFix.taskCleared+prep.codeFix.costCleared)?`<div style="color:var(--warn)">أكواد في الشيت مش في قايمة PCS الجديدة: اتحوّل ${prep.codeFix.taskConverted+prep.codeFix.costConverted} كود لرقمه الجديد، و${prep.codeFix.taskCleared+prep.codeFix.costCleared} اتشال والبرنامج كوّده.</div>`:'');
       hide('codesBox'); setFilter('all'); show('s4');
     } else hide('s4');
-    renderStock();
+    renderStock(); renderOutliers();
     show('s5'); hide('result');
     $('s3').scrollIntoView({behavior:'smooth'});
   }catch(e){ err('err2',e.message); }
@@ -681,7 +682,7 @@ async function convert(skipCheck){
   if(!skipCheck && npLeft().length){ showNoPrice(true); return; }
   err('err5'); $('saved').textContent='';
   const months=[...document.querySelectorAll('#months input:checked')].map(i=>i.value);
-  const body={months,codes:{},prices,stockChoice:stockChoiceBody(),noStock:!!(prep.stock&&$('stOn')&&!$('stOn').checked)};
+  const body={months,codes:{},prices,stockChoice:stockChoiceBody(),noStock:!!(prep.stock&&$('stOn')&&!$('stOn').checked),fixOutliers:!!($('fixOut')&&$('fixOut').checked)};
   const on=$('ndOn'); if(on&&on.checked) body.noDateDate=$('ndDate').value;
   // الأكواد اللي انت غيرتها بس — الباقي البرنامج بيكوّده لوحده
   groups.forEach(g=>{ if(g.edited) body.codes[g.key]={task:g.t||'',cost:g.c||''}; });
@@ -693,7 +694,7 @@ async function convert(skipCheck){
     $('recon').innerHTML=`<tr><th></th><th>عدد البنود</th><th>إجمالي الكمية</th><th>إجمالي القيمة</th></tr>
       <tr><td>شيت المخازن</td><td class="n">${fmt(j.sheetItems)}</td><td class="n">${fmt(j.sheetQty)}</td><td class="n">${fmt(j.sheetAmount)}</td></tr>
       <tr><td>ملف PCS</td><td class="n">${fmt(j.items)}</td><td class="n">${fmt(j.qty)}</td><td class="n">${fmt(j.amount)}</td></tr>`+
-      (j.priceAdj&&j.priceAdj.rows?`<tr class="small"><td style="color:var(--warn)">${T('فرق بسبب اختيار سعر الرصيد')}</td><td class="n">${fmt(j.priceAdj.rows)}</td><td></td><td class="n">${fmt(j.priceAdj.amount)}</td></tr>`:'')+
+      (j.priceAdj&&j.priceAdj.rows?`<tr class="small"><td style="color:var(--warn)">${T('فرق بسبب تغيير الأسعار (الرصيد / الشاذة)')}</td><td class="n">${fmt(j.priceAdj.rows)}</td><td></td><td class="n">${fmt(j.priceAdj.amount)}</td></tr>`:'')+
       (j.byMonth||[]).map(m=>`<tr class="small"><td class="muted">${esc(m.label)}</td><td class="n">${fmt(m.rows)}</td><td class="n">${fmt(m.qty)}</td><td class="n">${fmt(m.amount)}</td></tr>`).join('');
     const notes=[];
     if(j.unpriced&&j.unpriced.items) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.unpriced.items)} ${T('بند من غير سعر اتنقلوا لـ PCS بالكمية والسعر 0، ومكتوب في Remarks إنهم غير مسعرين')}: ${(j.unpriced.cats||[]).map(c=>`${esc(c.label)} (${fmt(c.rows)})`).join(' · ')}</span>`);
@@ -704,7 +705,8 @@ async function convert(skipCheck){
     if(j.noTask) notes.push(`${fmt(j.noTask)} بند من غير Task Code.`);
     if(j.noCost) notes.push(`${fmt(j.noCost)} بند من غير Cost Code.`);
     if(j.previous&&j.previous.length) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>الفترة دي اتصدّرت قبل كده ${j.previous.length} مرة (آخر مرة ${esc(j.previous[0].created)}) — اتأكد إنك مش هتستوردها في PCS مرتين.</span>`);
-    if(j.priceAdj&&j.priceAdj.rows) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.priceAdj.rows)} ${T('بند صرف خدوا سعر الرصيد (اختيارك) — قيمة الصرف في ملف PCS اتغيرت بـ')} ${fmt(j.priceAdj.amount)} ${T('عن الشيت')}</span>`);
+    if(j.priceAdj&&j.priceAdj.rows) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.priceAdj.rows)} ${T('بند صرف سعرهم اتغير (سعر الرصيد أو تصحيح الأسعار الشاذة) — قيمة الصرف في ملف PCS اتغيرت بـ')} ${fmt(j.priceAdj.amount)} ${T('عن الشيت')}</span>`);
+    if(j.outliers&&j.outliers.rows&&!j.outliers.fixed) notes.unshift(`<span style="color:var(--warn)"><i class="ic warn"></i>${fmt(j.outliers.rows)} ${T('بند سعرهم شاذ اتنقلوا زي ما هما في الشيت (فرق')} ${fmt(j.outliers.diff)}) — ${T('شيت «أسعار شاذة» في ملف المراجعة')}</span>`);
     $('resNotes').innerHTML=notes.join('<br>');
     const st=j.stock;
     $('stockSaveRow').classList.toggle('hidden',!st); $('savedStock').textContent='';
@@ -730,6 +732,19 @@ let stChoice={}, stFilter='big';
 function stTh(){ const v=parseFloat(($('stTh')||{}).value); return v>0?v:5; }
 function stLevel(it){ const d=Math.abs(it.diffP||0); return d>=stTh()?'big':(d>=0.05?'small':''); }
 function stockChoiceBody(){ const o={}; Object.keys(stChoice).forEach(k=>{ if(stChoice[k]!=='each') o[k]=stChoice[k]; }); return o; }
+// 2.41: أسعار شاذة — بند سعره بعيد جداً عن سعر نفس الصنف في باقي الشهور
+function renderOutliers(){
+  const o=prep&&prep.outliers, box=$('outBox');
+  if(!o||!o.rows){ hide('outBox'); return; }
+  const mon=Object.entries(o.months||{}).map(([m,n])=>`${esc(m)} (${fmt(n)})`).join('، ');
+  box.innerHTML=`<b><i class="ic warn"></i> ${T('أسعار شاذة في الشيت')}: ${fmt(o.rows)} ${T('بند')}</b>
+    <div class="small muted" style="margin:4px 0 8px">${T('سعر البند أكتر من 3 أضعاف أو أقل من التلت من سعر نفس الصنف في باقي الشهور (غالباً سعر صنف تاني اتحط على السطر). الفرق في القيمة')}: <b>${fmt(o.diff)}</b> — ${mon}</div>
+    <table class="small" style="max-width:900px"><tr><th>${T('الشهر')}</th><th>${T('الصنف')}</th><th>${T('الكمية')}</th><th>${T('السعر في الشيت')}</th><th>${T('السعر المعتاد')}</th><th>${T('الفرق')}</th></tr>`+
+    (o.top||[]).map(r=>`<tr><td>${esc(r.month)}</td><td translate="no">${esc(r.name)}</td><td class="n">${fmt(r.qty)}</td><td class="n">${fmt(r.price)}</td><td class="n">${fmt(r.usual)}</td><td class="n">${fmt(r.diff)}</td></tr>`).join('')+
+    `</table>${o.rows>(o.top||[]).length?`<div class="small muted">${T('القايمة كاملة في ملف المراجعة — شيت «أسعار شاذة»')}</div>`:''}
+    <label class="small" style="display:inline-flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="fixOut"> ${T('صحّح الأسعار الشاذة بالسعر المعتاد (وسيط باقي الشهور)')}</label>`;
+  show('outBox');
+}
 function renderStock(){
   const st=prep.stock, box=$('stockBox');
   if(!st){ box.classList.add('hidden'); return; }

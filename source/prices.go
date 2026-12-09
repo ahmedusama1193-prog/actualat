@@ -57,7 +57,10 @@ func nameKey(x *sRow) string { return "n:" + normAr(x.label()) }
 
 // fillPrices: بعد parse — بيحط سعر أقرب شهر للأصناف اللي مالهاش سعر، ويرجّع اللي مالقاش ليها سعر
 func (s *storeState) fillPrices() []*noPriceItem {
-	type acc struct{ q, a float64 }
+	type acc struct {
+		q, a float64
+		px   []float64 // 2.41: سعر الوحدة لكل بند (عشان الوسيط)
+	}
 	byKey := map[string]map[string]*acc{} // key -> month -> sums
 	add := func(k, m string, q, a float64) {
 		if byKey[k] == nil {
@@ -68,6 +71,9 @@ func (s *storeState) fillPrices() []*noPriceItem {
 		}
 		byKey[k][m].q += q
 		byKey[k][m].a += a
+		if q != 0 {
+			byKey[k][m].px = append(byKey[k][m].px, a/q)
+		}
 	}
 	for _, x := range s.parsed {
 		x.NoPrice, x.Fill, x.FillM, x.PriceBy, x.FillName = false, 0, "", "", ""
@@ -123,8 +129,21 @@ func (s *storeState) fillPrices() []*noPriceItem {
 				best = keys[0]
 			}
 		}
-		a := ms[best]
-		return a.a / a.q, best
+		// 2.41: الوسيط بدل المتوسط — بند واحد سعره غلط (زي 2,561 على ماسورة) مابيبوظش سعر الشهر.
+		// ولو سعر الشهر ده بعيد عن سعر الصنف في كل الشهور (أكتر من 3 أضعاف أو أقل من التلت) بناخد وسيط كل الشهور.
+		p := medianOf(ms[best].px)
+		var mm []float64
+		for _, k2 := range keys {
+			if v := medianOf(ms[k2].px); v > 0 {
+				mm = append(mm, v)
+			}
+		}
+		if len(mm) >= 3 {
+			if g := medianOf(mm); g > 0 && (p/g > 3 || p/g < 1.0/3) {
+				return g, "all"
+			}
+		}
+		return p, best
 	}
 	// أسماء الأصناف اللي ليها سعر (للبحث بأقرب اسم)
 	var plist []*pfName
@@ -249,6 +268,9 @@ func (s *storeState) priceLines(by string, sel map[string]bool) []*fillLine {
 			from := "سعر دخلته"
 			if by == "month" {
 				from = arMonthLabel(x.FillM)
+				if x.FillM == "all" {
+					from = "وسيط سعر الصنف في كل الشهور (سعر أقرب شهر كان بعيد)"
+				}
 				if x.FillM == "0000-00" {
 					from = "صفوف من غير تاريخ"
 				}
@@ -797,4 +819,134 @@ func hStoreNoPriceExport(w http.ResponseWriter, r *http.Request) {
 	}
 	setSetting("lastDir", filepath.Dir(p))
 	writeJSON(w, 200, map[string]interface{}{"path": p, "items": len(list)})
+}
+
+func medianOf(v []float64) float64 {
+	var a []float64
+	for _, x := range v {
+		if x > 0 {
+			a = append(a, x)
+		}
+	}
+	if len(a) == 0 {
+		return 0
+	}
+	sort.Float64s(a)
+	n := len(a)
+	if n%2 == 1 {
+		return a[n/2]
+	}
+	return (a[n/2-1] + a[n/2]) / 2
+}
+
+// ------------------------------------------------------------------ 2.41: الأسعار الشاذة
+// بند سعره في الشيت أكتر من 3 أضعاف أو أقل من التلت من سعر نفس الصنف في باقي الشهور (وسيط كل شهر، شهرين على الأقل)
+type outlierRow struct {
+	x      *sRow
+	Month  string  `json:"month"`
+	Code   string  `json:"code"`
+	Name   string  `json:"name"`
+	Unit   string  `json:"unit"`
+	Qty    float64 `json:"qty"`
+	Price  float64 `json:"price"`
+	Usual  float64 `json:"usual"`
+	Diff   float64 `json:"diff"`
+	File   string  `json:"file"`
+}
+
+func (s *storeState) findOutliers() []*outlierRow {
+	type mp map[string][]float64
+	by := map[string]mp{}
+	month := func(x *sRow) string {
+		if x.HasD {
+			return x.Date.Format("2006-01")
+		}
+		return ""
+	}
+	own := func(x *sRow) bool { return x.Qty != 0 && x.amount() != 0 && x.PriceBy == "" && !x.NoPrice }
+	for _, x := range s.parsed {
+		if !own(x) {
+			continue
+		}
+		m := month(x)
+		if m == "" {
+			continue
+		}
+		for _, k := range []string{x.key, nameKey(x)} {
+			if by[k] == nil {
+				by[k] = mp{}
+			}
+			by[k][m] = append(by[k][m], x.unitCost())
+		}
+	}
+	usual := func(k, m string) (float64, int) {
+		var mm []float64
+		for mo, v := range by[k] {
+			if mo != m {
+				if p := medianOf(v); p > 0 {
+					mm = append(mm, p)
+				}
+			}
+		}
+		return medianOf(mm), len(mm)
+	}
+	var out []*outlierRow
+	for _, x := range s.parsed {
+		if !own(x) {
+			continue
+		}
+		m := month(x)
+		if m == "" {
+			continue
+		}
+		u, n := usual(nameKey(x), m)
+		if n < 2 {
+			u, n = usual(x.key, m)
+		}
+		if n < 2 || u <= 0 {
+			continue
+		}
+		p := x.unitCost()
+		if p/u > 3 || p/u < 1.0/3 {
+			f := x.File
+			out = append(out, &outlierRow{x: x, Month: arMonthLabel(m), Code: x.Code, Name: x.label(), Unit: x.Unit, Qty: x.Qty, Price: r2(p), Usual: r2(u), Diff: r2(x.Qty * (p - u)), File: f})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return math.Abs(out[i].Diff) > math.Abs(out[j].Diff) })
+	return out
+}
+
+func outlierSummary(o []*outlierRow) map[string]interface{} {
+	var d float64
+	months := map[string]int{}
+	for _, r := range o {
+		d += r.Diff
+		months[r.Month]++
+	}
+	top := o
+	if len(top) > 15 {
+		top = top[:15]
+	}
+	return map[string]interface{}{"rows": len(o), "diff": r2(d), "months": months, "top": top}
+}
+
+// applyOutlierFix: البنود الشاذة بتاخد السعر المعتاد وقت التحويل بس (وبترجع لأصلها بعد كده)
+func (s *storeState) applyOutlierFix(o []*outlierRow) (restore func()) {
+	var touched []*sRow
+	for _, r := range o {
+		x := r.x
+		if x.pxOrig != nil {
+			continue
+		}
+		x.pxOrig = &pxSave{x.Rate, x.Amount, x.HasR, x.HasA, x.PriceBy}
+		x.Rate, x.HasR, x.Amount, x.HasA, x.PriceBy = r.Usual, true, 0, false, "usual"
+		touched = append(touched, x)
+	}
+	return func() {
+		for _, x := range touched {
+			o := x.pxOrig
+			x.Rate, x.Amount, x.HasR, x.HasA, x.PriceBy = o.rate, o.amount, o.hasR, o.hasA, o.by
+			x.pxOrig = nil
+		}
+	}
 }
