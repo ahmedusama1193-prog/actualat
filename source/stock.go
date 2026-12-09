@@ -119,11 +119,10 @@ func findStockSheet(name string, data []byte, skip string) *stockSheet {
 // loadStock: الرصيد من آخر ملف فيه شيت رصيد (لو رفعت كذا شهر، آخر واحد هو الرصيد الحالي)
 func (s *storeState) loadStock() {
 	s.stock = nil
-	files := []sFile{{s.name, s.data}}
-	files = append(files, s.extra...)
-	for i := len(files) - 1; i >= 0; i-- {
+	files := s.filesNewestFirst() // 2.41: الرصيد من أحدث شهر
+	for i := 0; i < len(files); i++ {
 		skip := ""
-		if i == 0 {
+		if files[i].name == s.name {
 			skip = s.sheet
 		}
 		if st := findStockSheet(files[i].name, files[i].data, skip); st != nil {

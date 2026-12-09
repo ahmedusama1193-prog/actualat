@@ -235,6 +235,8 @@ type storeState struct {
 	data      []byte
 	name      string
 	extra     []sFile  // ملفات زيادة اترفعت مع الأول (كذا شهر مع بعض) — صفوفها بتتضاف تحت صفوف الأول
+	all       []sFile  // 2.41: كل الملفات اللي اترفعت (حتى اللي اتشالت بالاختيار)
+	primHL    bool     // 2.41: الملف الأساسي من غير صف عناوين
 	names     []string // أسماء كل الملفات بالترتيب
 	rowSrc    []int    // لكل صف في rows: رقم الملف (0 = الأول)
 	rowNo     []int    // لكل صف في rows: رقم الصف في ملفه
@@ -274,9 +276,10 @@ type sFile struct {
 }
 
 type sMerged struct {
-	File  string `json:"file"`
-	Sheet string `json:"sheet"`
-	Rows  int    `json:"rows"`
+	File       string `json:"file"`
+	Sheet      string `json:"sheet"`
+	Rows       int    `json:"rows"`
+	Headerless bool   `json:"headerless,omitempty"`
 }
 
 func normH(s string) string { return normAr(strings.Trim(strings.TrimSpace(s), ":")) }
@@ -344,7 +347,7 @@ func autoMap(h []string) sMapping {
 	return m
 }
 
-func sheetInfo(w http.ResponseWriter, fromProfile bool) {
+func sheetInfo(w http.ResponseWriter, fromProfile bool, user string) {
 	type hdr struct {
 		Index  int      `json:"index"`
 		Name   string   `json:"name"`
@@ -377,6 +380,11 @@ func sheetInfo(w http.ResponseWriter, fromProfile bool) {
 			}
 		}
 	}
+	months, gaps := sst.monthsSummary(user)
+	var allNames []string
+	for _, f := range sst.all {
+		allNames = append(allNames, f.name)
+	}
 	var preview [][]string
 	for i := sst.hdr + 1; i < len(sst.rows) && len(preview) < 5; i++ {
 		r := sst.rows[i]
@@ -402,7 +410,7 @@ func sheetInfo(w http.ResponseWriter, fromProfile bool) {
 	}
 	writeJSON(w, 200, map[string]interface{}{"file": sst.name, "sheets": sst.sheets, "sheet": sst.sheet, "headerRow": sst.hdr,
 		"headers": hs, "preview": preview, "fields": storeFields, "mapping": sst.mapping, "fromProfile": fromProfile,
-		"files": sst.names, "merged": sst.merged})
+		"files": sst.names, "merged": sst.merged, "months": months, "gaps": gaps, "all": allNames, "headerless": sst.primHL})
 }
 
 func (s *storeState) loadSheet(sheet string, hdrRow int) (bool, error) {
@@ -412,31 +420,30 @@ func (s *storeState) loadSheet(sheet string, hdrRow int) (bool, error) {
 	}
 	defer f.Close()
 	s.sheets = f.GetSheetList()
+	var rows [][]string
+	s.primHL = false
 	if sheet == "" {
-		// الشيت اللي عناوينه أقرب لشيت مخازن
-		bs := -1
-		for _, sh := range s.sheets {
-			rows, err := f.GetRows(sh, excelize.Options{RawCellValue: true})
-			if err != nil || len(rows) < 2 {
-				continue
-			}
-			sc := scoreHeader(rows[detectHeader(rows)]) * 10
-			// 2.37: لو العناوين متساوية، شيت «الصرف» أولى من «الوارد» و«الرصيد» و«التحويل»
-			ln := strings.ToLower(normAr(sh))
-			switch {
-			case strings.Contains(ln, normAr("صرف")) || strings.Contains(ln, "issue"):
-				sc += 5
-			case strings.Contains(ln, normAr("وارد")) || strings.Contains(ln, normAr("رصيد")) || strings.Contains(ln, normAr("تحويل")) || strings.Contains(ln, "receipt") || strings.Contains(ln, "balance"):
-				sc -= 5
-			}
-			if sc > bs {
-				bs, sheet = sc, sh
+		// 2.41: أحسن شيت صرف (حتى لو من غير صف عناوين)
+		sh, rr, hl, e := issueSheetOf(s.data, "")
+		if e != nil {
+			return false, fmt.Errorf("الملف %s: %v", s.name, e)
+		}
+		sheet, rows, s.primHL = sh, rr, hl
+		if hl {
+			hdrRow = 0
+		}
+	} else {
+		rr, err := f.GetRows(sheet, excelize.Options{RawCellValue: true})
+		if err != nil {
+			return false, err
+		}
+		rows = rr
+		if len(rows) > 2 && (hdrRow < 0 || hdrRow >= len(rows)) && scoreHeader(rows[detectHeader(rows)]) < 3 {
+			if names, ok := inferHeaderless(rows); ok {
+				rows = append([][]string{names}, rows...)
+				s.primHL, hdrRow = true, 0
 			}
 		}
-	}
-	rows, err := f.GetRows(sheet, excelize.Options{RawCellValue: true})
-	if err != nil {
-		return false, err
 	}
 	if len(rows) == 0 {
 		return false, fmt.Errorf("الشيت %s فاضي", sheet)
@@ -505,18 +512,21 @@ func (s *storeState) mergeExtras() error {
 	s.rowSrc, s.rowNo = make([]int, len(s.rows)), make([]int, len(s.rows))
 	for i := range s.rows {
 		s.rowNo[i] = i + 1
+		if s.primHL {
+			s.rowNo[i] = i // صف العناوين متركّب
+		}
 	}
 	s.merged = nil
 	if len(s.extra) == 0 {
 		return nil
 	}
-	s.merged = append(s.merged, sMerged{s.name, s.sheet, len(s.rows) - s.hdr - 1})
+	s.merged = append(s.merged, sMerged{s.name, s.sheet, len(s.rows) - s.hdr - 1, s.primHL})
 	for k, ef := range s.extra {
-		n, sh, err := s.mergeFile(ef, k+1)
+		n, sh, hl, err := s.mergeFile(ef, k+1)
 		if err != nil {
 			return err
 		}
-		s.merged = append(s.merged, sMerged{ef.name, sh, n})
+		s.merged = append(s.merged, sMerged{ef.name, sh, n, hl})
 	}
 	return nil
 }
@@ -524,31 +534,20 @@ func (s *storeState) mergeExtras() error {
 // mergeFile: يقرا ملف زيادة ويحط صفوفه تحت صفوف الملف الأول.
 // الأعمدة = اتحاد عناوين كل الملفات: نفس الاسم ← نفس العمود، اسم مختلف لنفس النوع (التاريخ/الكمية…) ← نفس العمود،
 // وأي عمود جديد بيتضاف في الآخر — فتقدر تختار من أعمدة أي ملف.
-func (s *storeState) mergeFile(ef sFile, idx int) (int, string, error) {
-	f, err := excelize.OpenReader(bytes.NewReader(ef.data))
+func (s *storeState) mergeFile(ef sFile, idx int) (int, string, bool, error) {
+	// 2.41: شيت الصرف (مش الوارد) حتى لو الملف من غير صف عناوين
+	sheet, rows, hl, err := issueSheetOf(ef.data, s.sheet)
 	if err != nil {
-		return 0, "", fmt.Errorf("مش قادر أفتح الملف %s: %v", ef.name, err)
+		return 0, "", false, fmt.Errorf("الملف %s: %v", ef.name, err)
 	}
-	defer f.Close()
-	var rows [][]string
-	sheet, bs := "", -1
-	for _, sh := range f.GetSheetList() {
-		rr, err := f.GetRows(sh, excelize.Options{RawCellValue: true})
-		if err != nil || len(rr) < 2 {
-			continue
-		}
-		sc := scoreHeader(rr[detectHeader(rr)])
-		if sh == s.sheet && sc > 0 {
-			sc += 1000
-		}
-		if sc > bs {
-			bs, sheet, rows = sc, sh, rr
-		}
+	off := 1
+	if hl {
+		off = 0
 	}
-	if rows == nil || bs <= 0 {
-		return 0, "", fmt.Errorf("الملف %s مافيهوش شيت مخازن", ef.name)
+	h := 0
+	if !hl {
+		h = detectHeader(rows)
 	}
-	h := detectHeader(rows)
 	eh := rows[h]
 	byName := map[string]int{}
 	for j, x := range s.headers {
@@ -623,10 +622,10 @@ func (s *storeState) mergeFile(ef sFile, idx int) (int, string, error) {
 		}
 		s.rows = append(s.rows, nr)
 		s.rowSrc = append(s.rowSrc, idx)
-		s.rowNo = append(s.rowNo, i+1)
+		s.rowNo = append(s.rowNo, i+off)
 		n++
 	}
-	return n, sheet, nil
+	return n, sheet, hl, nil
 }
 
 func codesFromRows(rows [][]string) []*Code {
@@ -664,18 +663,14 @@ func hStoreLoad(w http.ResponseWriter, r *http.Request) {
 		fr.Close()
 		files = append(files, sFile{fh.Filename, data})
 	}
-	sst.data, sst.name = files[0].data, files[0].name
-	sst.extra = files[1:]
-	sst.names = nil
-	for _, f := range files {
-		sst.names = append(sst.names, f.name)
-	}
+	sst.all = files
+	sst.setFiles(files)
 	fp, err := sst.loadSheet("", -1)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	sheetInfo(w, fp)
+	sheetInfo(w, fp, reqUser(r))
 }
 
 func hStoreSheet(w http.ResponseWriter, r *http.Request) {
@@ -693,7 +688,7 @@ func hStoreSheet(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	sheetInfo(w, fp)
+	sheetInfo(w, fp, reqUser(r))
 }
 
 // ------------------------------------------------------------------ parsing
@@ -1584,6 +1579,7 @@ func registerStore(mux *http.ServeMux) {
 	mux.HandleFunc("/api/convert", sSafe(hStoreConvert))
 	mux.HandleFunc("/api/save", sSafe(hStoreSave))
 	mux.HandleFunc("/api/store/save-stock", sSafe(hStoreSaveStock))
+	mux.HandleFunc("/api/store/files", sSafe(hStoreFiles))
 	mux.HandleFunc("/api/store/price-file", sSafe(hStorePriceFile))
 	mux.HandleFunc("/api/store/no-price-export", sSafe(hStoreNoPriceExport))
 	mux.HandleFunc("/api/reset-memory", sSafe(hStoreReset))

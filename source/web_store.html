@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>المستودعات</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/assets/base.css?v=53">
-<link rel="stylesheet" href="/assets/theme.css?v=53">
-<script src="/assets/i18n.js?v=53"></script>
+<link rel="stylesheet" href="/assets/base.css?v=54">
+<link rel="stylesheet" href="/assets/theme.css?v=54">
+<script src="/assets/i18n.js?v=54"></script>
 <script src="/assets/share-bar.js?v=50"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();window.__cur=(function(){try{return parent.__cur??'ج.م'}catch(e){return 'ج.م'}})();</script>
 <style>
@@ -225,6 +225,13 @@ async function upload(files){
   try{ showInfo(await api('/api/load',fd,true)); }catch(e){ err('err1',e.message); }
   busy(false);
 }
+async function applyFiles(){
+  const keep=[...document.querySelectorAll('.fkeep')].filter(x=>x.checked).map(x=>x.dataset.f);
+  if(!keep.length){ err('err1',T('لازم ملف واحد على الأقل')); return; }
+  busy(true); err('err1'); hide('s3','s4','s5');
+  try{ showInfo(await api('/api/store/files',{keep})); }catch(e){ err('err1',e.message); }
+  busy(false);
+}
 async function changeSheet(useRow){
   busy(true); err('err1'); hide('s3','s4','s5');
   try{ showInfo(await api('/api/sheet',{sheet:$('sheetSel').value, headerRow: useRow? (parseInt($('hdrRow').value)||1)-1 : -1})); }catch(e){ err('err1',e.message); }
@@ -232,13 +239,26 @@ async function changeSheet(useRow){
 }
 function showInfo(j){
   info=j;
-  const many=(j.files||[]).length>1;
+  const many=(j.files||[]).length>1 || (j.all||[]).length>1;
   $('fileName').innerHTML='<i class="ic ok"></i><b>'+esc(j.file)+'</b>'+(many?` <span class="muted">+ ${j.files.length-1} ${T('ملف تاني')}</span>`:'');
-  if(many && j.merged){
-    $('filesNote').innerHTML=`<b>${T('الملفات اللي اتجمعت')} (${j.merged.length})</b><table style="max-width:720px;margin-top:6px"><tr><th>${T('الملف')}</th><th>${T('الشيت')}</th><th>${T('عدد الصفوف')}</th></tr>`+
-      j.merged.map(m=>`<tr><td translate="no">${esc(m.file)}</td><td translate="no">${esc(m.sheet)}</td><td class="n">${fmt(m.rows)}</td></tr>`).join('')+'</table>'+
-      colsButton(j)+
-      `<div class="muted" style="margin-top:6px">${T('قوايم الأعمدة تحت فيها عناوين كل الملفات. اختيار الشيت وصف العناوين للملف الأول، والباقيين البرنامج بيلاقيهم لوحده.')}</div>`;
+  if(((j.all||[]).length>1) && j.months){
+    // 2.41: ملخص الشهور + اختيار الملفات + تنبيه الشهور الناقصة واللي اتصدّرت قبل كده
+    const inSet=new Set(j.files||[]);
+    const byFile={}; (j.months||[]).forEach(m=>byFile[m.file]=m);
+    const rows=(j.all||[]).map(n=>byFile[n]||{file:n,label:'',rows:0,amount:0,sheet:'',excluded:true});
+    rows.sort((a,b)=>String(a.month||'9999').localeCompare(String(b.month||'9999')));
+    const prev=rows.filter(m=>m.previous&&inSet.has(m.file));
+    let warn='';
+    if((j.gaps||[]).length) warn+=`<div style="color:var(--warn);margin-top:6px"><i class="ic warn"></i><b>${T('شهور ناقصة في النص')}:</b> ${esc(j.gaps.join('، '))} — ${T('لو عندك ملفاتهم ضيفهم، عشان الصرف مايبقاش ناقص')}</div>`;
+    if(prev.length) warn+=`<div style="color:var(--warn);margin-top:6px"><i class="ic warn"></i><b>${T('اتصدّر قبل كده')}:</b> ${esc(prev.map(m=>m.label).join('، '))} — ${T('شيل علامة الصح جنبه لو رفعته على PCS، عشان مايتحسبش مرتين')}</div>`;
+    $('filesNote').innerHTML=`<b>${T('الشهور')} (${inSet.size} ${T('من')} ${j.all.length})</b>
+      <table style="max-width:880px;margin-top:6px"><tr><th>${T('يدخل')}</th><th>${T('الشهر')}</th><th>${T('الملف')}</th><th>${T('الشيت')}</th><th>${T('عدد الصفوف')}</th><th>${T('القيمة في الشيت')}</th><th></th></tr>`+
+      rows.map(m=>{const on=inSet.has(m.file);
+        const tags=[on&&m.rows&&!m.amount?`<span class="tag sug" title="${T('الشيت مافيهوش سعر ولا قيمة — السعر هيتاخد من أقرب شهر')}">${T('من غير أسعار')}</span>`:'', m.headerless?`<span class="tag sug" title="${T('الشيت مافيهوش صف عناوين — الأعمدة اتعرفت من البيانات')}">${T('من غير عناوين')}</span>`:'', m.previous&&on?`<span class="tag none">${T('اتصدّر')} ${esc(String(m.previous).slice(0,10))}</span>`:''].join(' ');
+        return `<tr style="${on?'':'opacity:.5'}"><td><input type="checkbox" class="fkeep" data-f="${esc(m.file)}" ${on?'checked':''}></td><td><b>${esc(m.label||'—')}</b></td><td translate="no" class="small">${esc(m.file)}</td><td translate="no">${esc(on?m.sheet:'')}</td><td class="n">${on?fmt(m.rows):''}</td><td class="n">${on&&m.amount?fmt(m.amount):''}</td><td>${tags}</td></tr>`}).join('')+
+      `</table><button class="btn" id="applyFiles" style="margin-top:8px">${T('طبّق اختيار الملفات')}</button>`+warn+colsButton(j)+
+      `<div class="muted" style="margin-top:6px">${T('الملفات بتترتب بالشهر لوحدها، وكل ملف بيتختار له شيت الصرف لوحده. الرصيد (Opening stock) بيتاخد من آخر شهر.')}</div>`;
+    $('applyFiles').onclick=applyFiles;
     show('filesNote');
   } else hide('filesNote');
   $('sheetSel').innerHTML=j.sheets.map(s=>`<option ${s===j.sheet?'selected':''}>${esc(s)}</option>`).join('');
