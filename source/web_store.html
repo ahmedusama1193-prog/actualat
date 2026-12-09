@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>المستودعات</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/assets/base.css?v=55">
-<link rel="stylesheet" href="/assets/theme.css?v=55">
-<script src="/assets/i18n.js?v=55"></script>
+<link rel="stylesheet" href="/assets/base.css?v=56">
+<link rel="stylesheet" href="/assets/theme.css?v=56">
+<script src="/assets/i18n.js?v=56"></script>
 <script src="/assets/share-bar.js?v=50"></script>
 <script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();window.__cur=(function(){try{return parent.__cur??'ج.م'}catch(e){return 'ج.م'}})();</script>
 <style>
@@ -630,14 +630,17 @@ function showNoPrice(forConvert){
     np.map((it,i)=>{ const v=prices[it.key]>0?prices[it.key]:(it.saved||'');
       return `<tr data-i="${i}"><td class="n" translate="no">${esc(it.code)}</td><td translate="no">${esc(it.name)}</td><td translate="no">${esc(it.unit)}</td><td class="n">${fmt(it.rows)}</td><td class="n">${fmt(it.qty)}</td><td class="small">${esc((it.months||[]).join('، '))}</td>
         <td><input class="pr" type="number" min="0" step="any" data-i="${i}" value="${v}" oninput="npAmt(this);const t=this.parentNode.querySelector('.ftag');if(t)t.remove()">${it.saved&&!(prices[it.key]>0)?`<div class="muted small">${T('آخر سعر دخلته')}</div>`:''}</td><td class="n" id="npa${i}">${v?fmt(v*it.qty):''}</td></tr>`; }).join('')+'</tbody></table>';
-  const foot=`<span class="muted small grow" id="npLeft"></span><button class="btn sec" onclick="closeModal()">${T('إلغاء')}</button>`+
+  const foot=`<span class="small grow"><span class="muted" id="npLeft"></span><br><span id="npFoot"></span></span>
+    <button class="btn sec" title="${T('بيطلّع الأصناف في ملف إكسيل، اكتب الأسعار في عمود «سعر الوحدة» واحفظه')}" onclick="npExport(false)">⬇ ${T('Export Excel')}</button>
+    <button class="btn sec" title="${T('ارفع نفس الملف بعد ما تكتب الأسعار — الخانات هتتملا وتراجعها قبل الحفظ')}" onclick="pfToggle(true);$('pfIn').click()">⬆ ${T('Import متسعر من إكسيل')}</button>
+    <button class="btn sec" onclick="closeModal()">${T('إلغاء')}</button>`+
     (forConvert?`<button class="btn sec" onclick="savePrices();closeModal();convert(true)">${T('حوّل من غير الناقص')}</button><button class="btn" onclick="savePrices();closeModal();convert(true)">${T('حفظ وتحويل')}</button>`
                :`<button class="btn" onclick="npSave()">${T('حفظ الأسعار')}</button>`);
   openModal(T('أصناف من غير سعر')+` (${fmt(np.length)})`,body,foot); npCount();
   const f=$('mB').querySelector('input.pr'); if(f) f.focus();
 }
 // ملف الأسعار: بيتستخدم بس لو اخترت «أيوه» — وبيملا الخانات، وانت تراجع وتعدّل قبل الحفظ
-function pfToggle(on){ $('pfBox').classList.toggle('hidden',!on); if(!on){ $('pfMsg').textContent=''; } }
+function pfToggle(on){ const r=document.querySelector(`input[name=pfUse][value=${on?'yes':'no'}]`); if(r) r.checked=true; $('pfBox').classList.toggle('hidden',!on); if(!on){ $('pfMsg').textContent=''; } }
 async function pfLoad(inp){
   const f=inp.files[0]; inp.value=''; if(!f) return;
   $('pfMsg').textContent=T('بيقرا الملف…'); $('pfMsg').style.color='';
@@ -649,7 +652,8 @@ async function pfLoad(inp){
       if(p>0){ i.value=p; npAmt(i); n++; const td=i.parentNode; td.querySelectorAll('.ftag,.muted').forEach(e=>e.remove()); const nm=(j.names||{})[it.key]; td.insertAdjacentHTML('beforeend',`<div class="ftag">${T('من الملف')}${nm?`: <span translate="no" title="${esc(nm)}">${esc(nm.length>40?nm.slice(0,40)+'…':nm)}</span>`:''}</div>`); } });
     $('pfMsg').innerHTML=`<i class="ic ok"></i><span translate="no">${esc(j.file)}</span> · ${T('الشيت')} <span translate="no">${esc(j.sheet)}</span> — ${T('لقى سعر')} <b>${n}</b> ${T('من')} ${prep.noPrice.length} ${T('صنف')}`;
     $('pfMsg').style.color=n?'var(--ok)':'var(--warn)';
-  }catch(e){ $('pfMsg').textContent=e.message; $('pfMsg').style.color='var(--bad)'; }
+    npFootMsg(`${T('اتقرا')} <span translate="no">${esc(j.file)}</span> — ${T('لقى سعر')} <b>${n}</b> ${T('من')} ${prep.noPrice.length} ${T('صنف')}. ${T('راجع واضغط حفظ')}`, n?'var(--ok)':'var(--warn)');
+  }catch(e){ $('pfMsg').textContent=e.message; $('pfMsg').style.color='var(--bad)'; npFootMsg(esc(e.message),'var(--bad)'); }
 }
 let npOnlyOn=false;
 function npFilter(only){
@@ -670,9 +674,10 @@ async function npExport(only){
   const cur={}; $('mB').querySelectorAll('input.pr').forEach(i=>{ const v=parseFloat(i.value); if(v>0) cur[prep.noPrice[+i.dataset.i].key]=v; });
   $('npxMsg').textContent=''; 
   try{ const j=await api('/api/store/no-price-export',{prices:cur,only});
-    if(j.path){ $('npxMsg').innerHTML=`<i class="ic ok"></i>${T('اتحفظ')} ${fmt(j.items)} ${T('صنف:')} <span translate="no">${esc(j.path)}</span> — ${T('اكتب الأسعار في عمود «سعر الوحدة» واحفظ، وبعدين ارفعه')}`; $('npxMsg').style.color='var(--ok)'; } }
-  catch(e){ $('npxMsg').textContent=e.message; $('npxMsg').style.color='var(--bad)'; }
+    if(j.path){ $('npxMsg').innerHTML=`<i class="ic ok"></i>${T('اتحفظ')} ${fmt(j.items)} ${T('صنف:')} <span translate="no">${esc(j.path)}</span> — ${T('اكتب الأسعار في عمود «سعر الوحدة» واحفظ، وبعدين ارفعه')}`; $('npxMsg').style.color='var(--ok)'; npFootMsg(`${T('اتحفظ')} ${fmt(j.items)} ${T('صنف:')} <span translate="no">${esc(j.path)}</span>`,'var(--ok)'); } }
+  catch(e){ $('npxMsg').textContent=e.message; $('npxMsg').style.color='var(--bad)'; npFootMsg(esc(e.message),'var(--bad)'); }
 }
+function npFootMsg(h,c){ const e=$('npFoot'); if(e){ e.innerHTML=h; e.style.color=c||''; } }
 function npAmt(inp){ const it=prep.noPrice[+inp.dataset.i], v=parseFloat(inp.value); $('npa'+inp.dataset.i).textContent=v>0?fmt(v*it.qty):''; npCount(); }
 function npCount(){ const ins=[...$('mB').querySelectorAll('input.pr')]; const e=ins.filter(i=>!(parseFloat(i.value)>0)).length; const el=$('npLeft'); if(el) el.textContent=e?`${e} ${T('صنف لسه من غير سعر')}`:T('كل الأصناف ليها سعر'); }
 function savePrices(){ $('mB').querySelectorAll('input.pr').forEach(i=>{ const it=prep.noPrice[+i.dataset.i], v=parseFloat(i.value); if(v>0) prices[it.key]=v; else delete prices[it.key]; }); renderPriceNote(); }
