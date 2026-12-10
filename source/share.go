@@ -153,6 +153,7 @@ type shKind struct {
 func jstr(v interface{}) string { b, _ := json.Marshal(v); return string(b) }
 
 var shKinds = []shKind{
+	{ID: "item.code", Label: "سجل الأصناف — كود صنف (مخازن ومشتريات)", snap: regSnap, apply: regApply},
 	{ID: "store.code", Label: "المستودعات — كود صنف",
 		snap: func() map[string]string {
 			smem.mu.Lock()
@@ -402,7 +403,7 @@ func shEmitLocked(dir string) error {
 }
 
 func shSeedTime(kind string) int64 {
-	p := map[string]string{"store.code": smemPath(), "store.section": smemPath(), "ipc.task": memPath(), "ipc.cost": memPath(),
+	p := map[string]string{"store.code": smemPath(), "item.code": regPath(), "store.section": smemPath(), "ipc.task": memPath(), "ipc.cost": memPath(),
 		"fin.account": fmemPath(), "coding": cdMemPath(), "brain": brUserPath()}[kind]
 	if st, err := os.Stat(p); err == nil {
 		return st.ModTime().UnixMilli()

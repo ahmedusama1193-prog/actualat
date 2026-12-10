@@ -48,6 +48,7 @@ type poItem struct {
 	SrcL  string  `json:"srcLabel"`
 	Score float64 `json:"score"`
 	Check string  `json:"check,omitempty"` // ملحوظة لو الكود محتاج مراجعة
+	AR    string  `json:"ar,omitempty"`    // اسم الصنف بالعربي من المخازن (نفس كود الصنف) — 2.44
 	pos   map[string]bool
 }
 
@@ -350,6 +351,9 @@ func (p *poState) code() {
 				t, _ := a.code(&sRow{Code: it.Code, Name: it.Name, Unit: it.Unit, key: it.Key})
 				it.Task = t.Code
 			}
+		} else if r := regStrong(it.Code); r != nil && validC(r.Cost) {
+			// 3. سجل الأصناف الموحّد: نفس كود الصنف اتراجع قبل كده (في المخازن أو المشتريات، أي مشروع)
+			it.Cost, it.Task, it.Src, it.Score = r.Cost, r.Task, "registry", 0.95
 		} else if v, ok := poCatMatch(poSiteCat, it.Code); ok && validC(v[0]) {
 			// 3. بند موقع حسب دليل الأصناف (سكن، مكتب، عدد، سلامة، معدات…)
 			it.Cost, it.Task, it.Src, it.Score = v[0], v[1], "po-site", 0.9
@@ -372,6 +376,9 @@ func (p *poState) code() {
 			it.Task = t.Code
 		}
 		it.SrcL = poSrcLabel(it.Src)
+		if r := regLookup(it.Code); r != nil {
+			it.AR = r.AR
+		}
 		it.Check = ""
 		if j := judgeCode(it.Name, it.Unit, it.Cost, false); j.Verdict == "wrong" || (j.Verdict == "review" && it.Score < 0.6) {
 			it.Check = strings.Join(j.Why, " · ")
@@ -487,6 +494,13 @@ func hPoConvert(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	savePoMem()
+	// 2.44: سجل الأصناف الموحّد — الاسم الإنجليزي + الكود (اللي اتغيّر بإيدك = user، اللي جاي من الملف = pcs)
+	for _, it := range p.items {
+		if it.Code != "" {
+			regLearn(it.Code, it.Name, it.Unit, it.Task, it.Cost, regSrcRank(it.Src), "po")
+		}
+	}
+	regSave()
 
 	f, err := excelize.OpenReader(bytes.NewReader(p.data))
 	if err != nil {
@@ -668,6 +682,7 @@ func pSafe(h http.HandlerFunc) http.HandlerFunc {
 
 func registerPurchases(mux *http.ServeMux) {
 	loadPoMem()
+	regLoad()
 	mux.HandleFunc("/api/po/load", pSafe(hPoLoad))
 	mux.HandleFunc("/api/po/convert", pSafe(hPoConvert))
 	mux.HandleFunc("/api/po/save", pSafe(hPoSave))

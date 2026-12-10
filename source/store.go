@@ -408,6 +408,7 @@ func sheetInfo(w http.ResponseWriter, fromProfile bool, user string) {
 		}
 		preview = append(preview, pr)
 	}
+	regSave()
 	writeJSON(w, 200, map[string]interface{}{"file": sst.name, "sheets": sst.sheets, "sheet": sst.sheet, "headerRow": sst.hdr,
 		"headers": hs, "preview": preview, "fields": storeFields, "mapping": sst.mapping, "fromProfile": fromProfile,
 		"files": sst.names, "merged": sst.merged, "months": months, "gaps": gaps, "all": allNames, "headerless": sst.primHL})
@@ -993,6 +994,17 @@ func hStorePrepare(w http.ResponseWriter, r *http.Request) {
 	for _, g := range groups {
 		srcCount[g.Task.Src]++
 	}
+	// 2.44: سجل الأصناف — الاسم العربي لكل كود صنف في الشيت (عشان المشتريات تعرضه وتربط بيه)
+	for _, x := range sst.parsed {
+		if x.Code != "" {
+			src := "auto"
+			if x.Task != "" && x.Cost != "" {
+				src = "pcs" // متكوّد في الشيت نفسه
+			}
+			regLearn(x.Code, x.label(), x.Unit, x.Task, x.Cost, src, "store")
+		}
+	}
+	regSave()
 	writeJSON(w, 200, map[string]interface{}{"rows": len(sst.parsed), "amount": r2(total), "months": months, "noDate": noDate,
 		"stock":  func() interface{} { sst.loadStock(); return sst.stockInfo() }(),
 		"outliers": outlierSummary(sst.findOutliers()),
@@ -1188,6 +1200,9 @@ func hStoreConvert(w http.ResponseWriter, r *http.Request) {
 			if cost == "" {
 				cost, cSrc = cp.Code, cp.Src
 			}
+		}
+		if x.Code != "" { // 2.44: سجل الأصناف الموحّد (الاسم العربي + الكود)
+			regLearn(x.Code, x.label(), x.Unit, task, cost, regSrcRank(cSrc), "store")
 		}
 		if x.Qty == 0 {
 			exQty++

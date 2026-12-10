@@ -369,8 +369,27 @@ func (a *autoCoder) valid(task, cost string) bool {
 	return task != "" && cost != "" && cl.byT[task] != nil && cl.byC[cost] != nil
 }
 
-// code بيرجّع Task و Cost ومصدرهم — ودايماً بيرجّع كود (مفيش صنف يفضل فاضي)
+// code: زي codeBase، بس الـ Cost بييجي من سجل الأصناف الموحّد لو كود الصنف ده
+// اتراجع قبل كده في المخازن أو المشتريات (2.44) — إلا لو ذاكرة المخازن نفسها قالت غير كده
 func (a *autoCoder) code(x *sRow) (Pick, Pick) {
+	t, c := a.codeBase(x)
+	if c.Src == "memory" || c.Src == "sheet" || x.Code == "" {
+		return t, c
+	}
+	if r := regStrong(x.Code); r != nil && r.Cost != c.Code {
+		cl := a.s.cl
+		if cl == nil || cl.byC == nil || cl.byC[r.Cost] != nil {
+			c = Pick{r.Cost, "registry", 0.95}
+			if t.Code == "" && r.Task != "" {
+				t = Pick{r.Task, "registry", 0.6}
+			}
+		}
+	}
+	return t, c
+}
+
+// codeBase بيرجّع Task و Cost ومصدرهم — ودايماً بيرجّع كود (مفيش صنف يفضل فاضي)
+func (a *autoCoder) codeBase(x *sRow) (Pick, Pick) {
 	text := x.label() + " " + x.Desc
 	ret := func(t, c, src string, sc float64) (Pick, Pick) {
 		return Pick{t, src, sc}, Pick{c, src, sc}
@@ -544,6 +563,8 @@ func autoSrcLabel(src string) string {
 		return "من الشيت"
 	case "memory":
 		return "ذاكرة البرنامج"
+	case "registry":
+		return "سجل الأصناف (نفس كود الصنف)"
 	case "sheet":
 		return "نفس الصنف في الشيت"
 	case "known":
