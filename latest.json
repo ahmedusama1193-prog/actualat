@@ -1,6 +1,6 @@
 {
-  "version": "2.42",
-  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/f96e47704ee79cbad71750ad5046492bcc7db6f4/Actualat.exe",
-  "sha256": "bf362936c4896356beb057e4145945efb45a5ab500fb791ada7e1948c705dcc3",
-  "notes": "اكشوالات 2.42 👋 المستودعات: علّم على كذا صنف واختار سعر الرصيد أو الصرف مرة واحدة + Export/Import إكسيل لأسعار الأصناف الناقصة"
+  "version": "2.44",
+  "url": "https://raw.githubusercontent.com/ahmedusama1193-prog/actualat/1c70e9d774963315f8e856ca954603edcc850e8c/Actualat.exe",
+  "sha256": "031665cd146a508d771db31a4cc69d09c75d032bd3ec4192652f32eec0b2077d",
+  "notes": "اكشوالات 2.44 👋 قسم جديد: المشتريات — تكويد لوج أوامر الشراء من PCS (Cost Code أو Cost + Task) + سجل أصناف موحّد بكود الصنف بين المخازن والمشتريات لكل المشاريع"
 }
