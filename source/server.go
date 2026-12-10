@@ -24,6 +24,9 @@ var uiHTML []byte
 //go:embed web_store.html
 var storeHTML []byte
 
+//go:embed web_purchases.html
+var purchasesHTML []byte
+
 //go:embed web_ipc.html
 var ipcHTML []byte
 
@@ -332,6 +335,7 @@ func startServerOn(addr string) (string, error) {
 	}
 	mux.HandleFunc("/", page(uiHTML))
 	mux.HandleFunc("/store.html", page(storeHTML))
+	mux.HandleFunc("/purchases.html", page(purchasesHTML))
 	mux.HandleFunc("/ipc.html", page(ipcHTML))
 	mux.HandleFunc("/finance.html", page(financeHTML))
 	mux.HandleFunc("/coding.html", page(codingHTML))
@@ -343,6 +347,7 @@ func startServerOn(addr string) (string, error) {
 	registerAuth(mux)
 	mux.HandleFunc("/welcome.html", page(welcomeHTML))
 	registerStore(mux)
+	registerPurchases(mux)
 	registerFinance(mux)
 	registerCoding(mux)
 	registerGLIPC(mux)

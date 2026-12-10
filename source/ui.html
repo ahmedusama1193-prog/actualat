@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>اكشوالات · Actualat</title>
 <link rel="icon" href="/assets/favicon.png">
-<link rel="stylesheet" href="/assets/base.css?v=56">
-<link rel="stylesheet" href="/assets/theme.css?v=56">
+<link rel="stylesheet" href="/assets/base.css?v=57">
+<link rel="stylesheet" href="/assets/theme.css?v=57">
 <script>window.__lang='ar';</script>
-<script src="/assets/i18n.js?v=56"></script>
+<script src="/assets/i18n.js?v=57"></script>
 <style>
   html,body{height:100%;overflow:hidden}
   body{display:flex;flex-direction:column;padding:0;background:var(--bg)}
@@ -75,6 +75,7 @@
     <button class="nv" id="n-dash" onclick="nav('dash')">الإقفال الشهري</button>
     <button class="nv" id="n-ana" onclick="nav('ana')">Dashboard</button>
     <button class="nv" id="n-store" onclick="nav('store')">المستودعات</button>
+    <button class="nv" id="n-po" onclick="nav('po')">المشتريات</button>
     <button class="nv" id="n-ipc" onclick="nav('ipc')">المستخلصات</button>
     <button class="nv" id="n-fin" onclick="nav('fin')">المالية</button>
     <button class="nv" id="n-cod" onclick="nav('cod')">Coding</button>
@@ -97,6 +98,7 @@
     <iframe id="f-dash"></iframe>
     <iframe id="f-ana" class="hidden"></iframe>
     <iframe id="f-store" class="hidden"></iframe>
+    <iframe id="f-po" class="hidden"></iframe>
     <iframe id="f-ipc" class="hidden"></iframe>
     <iframe id="f-fin" class="hidden"></iframe>
     <iframe id="f-cod" class="hidden"></iframe>
@@ -120,7 +122,7 @@
 <div id="busy" class="busy hidden" style="background:rgba(10,11,14,.78);color:#fff">جاري تنزيل التحديث… البرنامج هيقفل ويفتح تاني لوحده</div>
 <script>
 const $=id=>document.getElementById(id);
-const PAGES={dash:'/dashboard.html',ana:'/analytics.html',store:'/store.html',ipc:'/ipc.html',fin:'/finance.html',cod:'/coding.html',brain:'/brain.html',hist:'/history.html',set:'/settings.html'};
+const PAGES={dash:'/dashboard.html',ana:'/analytics.html',store:'/store.html',po:'/purchases.html',ipc:'/ipc.html',fin:'/finance.html',cod:'/coding.html',brain:'/brain.html',hist:'/history.html',set:'/settings.html'};
 const RELOAD=['dash','ana','hist'];
 window.__theme='dark'; window.__cur='ج.م'; window.__user='';
 let S={}, upd=null, current='';
@@ -185,7 +187,7 @@ async function openData(){ try{ await fetch('/api/open-folder',{method:'POST',bo
 (async()=>{
   try{ S=await (await fetch('/api/settings',{method:'POST',body:'{}'})).json(); }catch(e){}
   window.__lang=null; applySettings(S);
-  const h=location.hash.slice(1); nav(['dash','ana','store','ipc','fin','cod','brain','hist','set'].includes(h)?h:'dash');
+  const h=location.hash.slice(1); nav(['dash','ana','store','po','ipc','fin','cod','brain','hist','set'].includes(h)?h:'dash');
   checkUpd();
   setInterval(()=>{ if(!upd) checkUpd(); else showUpdate(upd); }, 30*60*1000); // كل نص ساعة
 })();

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المشتريات</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/assets/base.css?v=57">
+<link rel="stylesheet" href="/assets/theme.css?v=57">
+<script src="/assets/i18n.js?v=57"></script>
+<script>document.documentElement.dataset.theme=(function(){try{return parent.__theme||'dark'}catch(e){return 'dark'}})();window.__cur=(function(){try{return parent.__cur??'ج.م'}catch(e){return 'ج.م'}})();</script>
+<style>
+  .modes .mode input{width:17px;height:17px;margin-top:3px;accent-color:var(--pri)}
+  .mode.on{border-color:var(--pri)!important}
+  #tbl td{vertical-align:middle}
+  #tbl td.nm{min-width:280px;max-width:460px}
+  #tbl td.nm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #tbl input.code{width:112px}
+  #tbl tr.sel td{background:color-mix(in srgb,var(--pri) 9%,transparent)}
+  #tbl tr.chg td{box-shadow:inset 3px 0 0 var(--pri)}
+  #tbl input[type=checkbox]{width:16px;height:16px;accent-color:var(--pri)}
+  input.code.bad{border-color:var(--bad)!important}
+  .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+  .selbar{background:var(--line);border-radius:8px;padding:8px 10px}
+  .src{font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .src.lo{color:var(--warn)}
+  #grp td.n,#tbl td.n{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+  <div class="ptitle"><div><h1>المشتريات</h1><div class="sub">تكويد لوج أوامر الشراء من PCS (PO Register) — والملف بيرجع بنفس القالب يترفع على PCS</div></div></div>
+
+  <!-- 1 -->
+  <div class="card">
+    <div class="step"><span class="num">01</span> ملف المشتريات من PCS</div>
+    <div id="drop" class="drop" onclick="$('f').click()">اسحب الملف هنا أو <b>اضغط للاختيار</b><br><small>PO Register اللي بتعمله Export من PCS — شيت السطور (Lines) وقوايم Task Codes و Cost Codes بتاعة المشروع</small></div>
+    <input id="f" type="file" accept=".xlsx,.xlsm" class="hidden">
+    <div id="sum" class="hidden" style="margin-top:12px"></div>
+    <div id="err1" class="err"></div>
+  </div>
+
+  <!-- 2 -->
+  <div id="s2" class="card hidden">
+    <div class="step"><span class="num">02</span> هتكوّد إيه؟</div>
+    <div class="modes">
+      <label class="mode" id="m-cost"><input type="radio" name="mode" value="cost" onchange="setMode('cost')"><div><div class="l">Cost Code بس</div><div class="s">الصح في المشتريات: الخامة بتتحمّل على Cost Code (الصنف إيه)، والـ Task Code بييجي وقت ما تتصرف من المخازن</div></div></label>
+      <label class="mode" id="m-both"><input type="radio" name="mode" value="both" onchange="setMode('both')"><div><div class="l">Cost + Task Code</div><div class="s">لو عايز الـ Task كمان من دلوقتي (اتصرف فين)</div></div></label>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div id="s3" class="card hidden">
+    <div class="step"><span class="num">03</span> راجع الأكواد</div>
+    <div class="muted small" style="margin:-4px 0 10px">كل صنف ليه سطر واحد هنا حتى لو موجود في كذا أمر شراء، واللي تختاره بيتطبق على كل سطوره. اللي هتغيّره البرنامج بيفتكره المرة الجاية.</div>
+    <div class="bar">
+      <input id="q" placeholder="دوّر بالاسم أو الكود" oninput="stQ=this.value;render()" style="height:32px;min-width:240px;padding:0 9px">
+      <select id="fCost" onchange="fCost=this.value;render()" style="height:32px;max-width:360px"></select>
+      <select id="fSrc" onchange="fSrc=this.value;render()" style="height:32px"></select>
+      <span id="cnt" class="muted small"></span>
+    </div>
+    <div class="bar selbar">
+      <b id="selN"></b>
+      <input id="bCost" class="code" list="costDL" placeholder="Cost Code" style="height:32px;width:130px">
+      <button class="btn" onclick="bulk('cost')">طبّق الـ Cost على المعلّمين</button>
+      <span class="tsk"><input id="bTask" class="code" list="taskDL" placeholder="Task Code" style="height:32px;width:130px">
+      <button class="btn sec" onclick="bulk('task')">طبّق الـ Task</button></span>
+      <button class="btn sec" onclick="sel.clear();last=-1;render()">شيل العلامات</button>
+      <span class="muted small">Shift + كليك بيعلّم كل اللي بين صنفين</span>
+    </div>
+    <div class="scroll" style="max-height:calc(100vh - 300px)"><table id="tbl"></table></div>
+    <datalist id="costDL"></datalist><datalist id="taskDL"></datalist>
+    <div class="row" style="margin-top:14px"><button class="btn" onclick="convert()">كوّد الملف</button><span id="chgN" class="muted small"></span></div>
+    <div id="err3" class="err"></div>
+  </div>
+
+  <!-- 4 -->
+  <div id="s4" class="card hidden">
+    <div class="step"><span class="num">04</span> الملف جاهز</div>
+    <div id="res"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="saveFile()">احفظ الملف</button><span id="saved" class="small"></span></div>
+  </div>
+</main>
+<div id="busy" class="busy hidden">جاري الشغل…</div>
+<script>
+const $=id=>document.getElementById(id);
+const T=s=>window.I18N?I18N.t(s):s;
+const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D=null, mode='cost', edits={}, sel=new Set(), last=-1, vis=[], stQ='', fCost='', fSrc='', costN={}, taskN={};
+function busy(on){ $('busy').classList.toggle('hidden',!on); }
+function err(id,m){ const e=$(id); e.textContent=m||''; e.style.display=m?'block':'none'; }
+async function api(url,body,isForm){
+  const r=await fetch(url,{method:'POST',body:isForm?body:JSON.stringify(body||{}),headers:isForm?{}:{'Content-Type':'application/json'}});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||'خطأ'); return j;
+}
+const drop=$('drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{ if(e.dataTransfer.files.length) upload(e.dataTransfer.files[0]); });
+$('f').addEventListener('change',e=>{ if(e.target.files.length) upload(e.target.files[0]); e.target.value=''; });
+
+async function upload(file){
+  err('err1'); busy(true);
+  try{
+    const fd=new FormData(); fd.append('file',file);
+    D=await api('/api/po/load',fd,true);
+    edits={}; sel=new Set(); last=-1; stQ=''; fCost=''; fSrc=''; $('q').value='';
+    costN={}; D.costOpts.forEach(o=>costN[o.code]=o.name); taskN={}; D.taskOpts.forEach(o=>taskN[o.code]=o.name);
+    $('costDL').innerHTML=D.costOpts.map(o=>`<option value="${esc(o.code)}">${esc(o.name)}</option>`).join('');
+    $('taskDL').innerHTML=D.taskOpts.map(o=>`<option value="${esc(o.code)}">${esc(o.name)}</option>`).join('');
+    const st=Object.entries(D.status||{}).map(([k,v])=>`${esc(k||'—')} ${fmt(v)}`).join(' · ');
+    $('sum').innerHTML=`<div class="small"><b translate="no">${esc(D.file)}</b> · ${T('الشيت')} <span translate="no">${esc(D.sheet)}</span></div>
+      <div class="stats">
+        <div class="stat card"><b>${fmt(D.lines)}</b>${T('سطر')}</div><div class="stat card"><b>${fmt(D.pos)}</b>${T('أمر شراء')}</div>
+        <div class="stat card"><b>${fmt(D.items.length)}</b>${T('صنف')}</div><div class="stat card"><b>${fmt(D.suppliers)}</b>${T('مورد')}</div>
+        <div class="stat card"><b>${fmt(D.net)}</b>${T('قبل الضريبة')}</div></div>
+      <div class="small muted">${T('من')} ${esc(D.from)} ${T('لـ')} ${esc(D.to)} · ${st}${D.preCoded?` · ${fmt(D.preCoded)} ${T('سطر متكوّد في الملف (اتسابوا زي ما هم)')}`:''}</div>
+      <div class="small" style="margin-top:4px">${D.codesFrom==='file'?`<i class="ic ok"></i>${T('قوايم الأكواد من الملف نفسه (قوايم المشروع)')}: ${fmt(D.taskOpts.length)} Task · ${fmt(D.costOpts.length)} Cost — ${T('مفيش كود هيطلع من براها')}`:T('الملف مافيهوش قوايم أكواد — البرنامج بيستخدم قوايم PCS اللي عنده')}</div>`;
+    $('sum').classList.remove('hidden');
+    setMode(D.mode||'cost', true);
+    ['s2','s3'].forEach(i=>$(i).classList.remove('hidden')); $('s4').classList.add('hidden');
+    fillFilters(); render();
+  }catch(e){ err('err1',e.message); }
+  busy(false);
+}
+function setMode(m,silent){
+  mode=m; document.querySelector(`input[name=mode][value=${m}]`).checked=true;
+  $('m-cost').classList.toggle('on',m==='cost'); $('m-both').classList.toggle('on',m==='both');
+  document.querySelectorAll('.tsk').forEach(e=>e.style.display=m==='both'?'':'none');
+  if(!silent){ render(); $('s4').classList.add('hidden'); }
+}
+const cur=it=>edits[it.key]||[it.task,it.cost];
+function fillFilters(){
+  const byC={}; D.items.forEach(it=>{ const c=cur(it)[1]; byC[c]=(byC[c]||0)+1; });
+  $('fCost').innerHTML=`<option value="">${T('كل الـ Cost Codes')}</option>`+Object.keys(byC).sort().map(c=>`<option value="${esc(c)}" ${c===fCost?'selected':''}>${esc(c)} — ${esc((costN[c]||'').split(' — ').pop())} (${byC[c]})</option>`).join('');
+  const byS={}; D.items.forEach(it=>byS[it.srcLabel]=(byS[it.srcLabel]||0)+1);
+  $('fSrc').innerHTML=`<option value="">${T('كل المصادر')}</option>`+Object.keys(byS).map(s=>`<option value="${esc(s)}" ${s===fSrc?'selected':''}>${esc(s)} (${byS[s]})</option>`).join('');
+}
+function norm(s){ return String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي'); }
+function render(){
+  const q=norm(stQ).trim();
+  vis=D.items.filter(it=>{ const [t,c]=cur(it);
+    if(fCost && c!==fCost) return false;
+    if(fSrc && it.srcLabel!==fSrc) return false;
+    return !q || norm(it.name+' '+it.code+' '+c+' '+t).includes(q); });
+  const both=mode==='both', allOn=vis.length&&vis.every(it=>sel.has(it.key));
+  $('tbl').innerHTML=`<thead><tr><th><input type="checkbox" ${allOn?'checked':''} onchange="selAll(this.checked)"></th><th>${T('كود الصنف')}</th><th>${T('الصنف')}</th><th>${T('الوحدة')}</th><th class="n">${T('سطور')}</th><th class="n">${T('القيمة')}</th><th>Cost Code</th>${both?'<th>Task Code</th>':''}<th>${T('المصدر')}</th></tr></thead><tbody>`+
+    vis.map((it,i)=>{ const [t,c]=cur(it), on=sel.has(it.key), ch=!!edits[it.key];
+      return `<tr class="${on?'sel':''} ${ch?'chg':''}"><td><input type="checkbox" ${on?'checked':''} onclick="selRow(event,${i})"></td>
+        <td class="n" translate="no">${esc(it.code)}</td><td class="nm" translate="no" title="${esc(it.name)}"><span>${esc(it.name)}</span></td><td translate="no">${esc(it.unit)}</td>
+        <td class="n">${fmt(it.lines)}</td><td class="n">${fmt(it.net)}</td>
+        <td><input class="code" list="costDL" value="${esc(c)}" onchange="setCode('${esc(it.key)}',1,this)"><span class="cdesc muted">${esc((costN[c]||'').split(' — ').pop())}</span></td>
+        ${both?`<td><input class="code" list="taskDL" value="${esc(t)}" onchange="setCode('${esc(it.key)}',0,this)"><span class="cdesc muted">${esc((taskN[t]||'').split(' — ').pop())}</span></td>`:''}
+        <td><span class="src ${it.score<0.6&&!ch?'lo':''}">${ch?T('اتغيّر بإيدك'):esc(it.srcLabel)}</span>${it.check?`<div class="src lo" title="${esc(it.check)}">⚠ ${T('راجعه')}</div>`:''}</td></tr>`; }).join('')+'</tbody>';
+  $('cnt').textContent=`${fmt(vis.length)} ${T('صنف ظاهر')} · ${fmt(vis.reduce((a,it)=>a+it.net,0))}`;
+  $('selN').textContent=`${T('المعلّمين')} (${fmt(sel.size)}):`;
+  const n=Object.keys(edits).length; $('chgN').textContent=n?` ${fmt(n)} ${T('صنف اتغيّر بإيدك')}`:'';
+}
+function setCode(key,idx,inp){
+  const v=inp.value.trim(), ok=idx?costN[v]:taskN[v];
+  inp.classList.toggle('bad',!ok); if(!ok) return;
+  const it=D.items.find(x=>x.key===key); const c=cur(it).slice(); c[idx]=v;
+  if(c[0]===it.task && c[1]===it.cost) delete edits[key]; else edits[key]=c;
+  $('s4').classList.add('hidden'); fillFilters(); render();
+}
+function selRow(e,i){
+  const k=vis[i].key, on=!sel.has(k);
+  if(e.shiftKey && last>=0){ const [a,b]=[Math.min(last,i),Math.max(last,i)]; for(let j=a;j<=b;j++) on?sel.add(vis[j].key):sel.delete(vis[j].key); }
+  else on?sel.add(k):sel.delete(k);
+  last=i; render();
+}
+function selAll(on){ vis.forEach(it=>on?sel.add(it.key):sel.delete(it.key)); last=-1; render(); }
+function bulk(kind){
+  const idx=kind==='cost'?1:0, inp=$(kind==='cost'?'bCost':'bTask'), v=inp.value.trim(), ok=idx?costN[v]:taskN[v];
+  inp.classList.toggle('bad',!ok);
+  if(!ok){ err('err3',T('اختار كود من القايمة')); return; } err('err3');
+  if(!sel.size){ err('err3',T('علّم على الأصناف الأول')); return; }
+  sel.forEach(k=>{ const it=D.items.find(x=>x.key===k); const c=cur(it).slice(); c[idx]=v; if(c[0]===it.task&&c[1]===it.cost) delete edits[k]; else edits[k]=c; });
+  sel.clear(); last=-1; $('s4').classList.add('hidden'); fillFilters(); render();
+}
+async function convert(){
+  err('err3'); busy(true);
+  try{
+    const j=await api('/api/po/convert',{mode,codes:edits});
+    D.items.forEach(it=>{ const e=edits[it.key]; if(e){ it.task=e[0]; it.cost=e[1]; it.srcLabel=T('صححته قبل كده'); it.score=1; it.check=''; } });
+    edits={};
+    $('res').innerHTML=`<div class="stats"><div class="stat card"><b>${fmt(j.lines)}</b>${T('سطر اتكوّد')}</div><div class="stat card"><b>${fmt(j.net)}</b>${T('قبل الضريبة')}</div><div class="stat card"><b>${j.mode==='both'?'Cost + Task':'Cost Code'}</b>${T('اتملى')}</div>${j.learned?`<div class="stat card"><b>${fmt(j.learned)}</b>${T('تصحيح اتحفظ في الذاكرة')}</div>`:''}</div>
+      <div class="scroll" style="max-height:340px"><table id="grp"><thead><tr><th>Cost Code</th><th>${T('الاسم')}</th><th class="n">${T('أصناف')}</th><th class="n">${T('سطور')}</th><th class="n">${T('القيمة')}</th></tr></thead><tbody>`+
+      j.byCost.map(g=>`<tr><td class="n" translate="no">${esc(g.code)}</td><td>${esc(g.name)}</td><td class="n">${fmt(g.items)}</td><td class="n">${fmt(g.lines)}</td><td class="n">${fmt(g.net)}</td></tr>`).join('')+'</tbody></table></div>'+
+      `<div class="muted small" style="margin-top:8px">${T('الملف الطالع هو نفس ملف PCS بالظبط — بس عمود Cost Code')}${j.mode==='both'?T(' و Task Code'):''} ${T('اتملى. ومعاه ملف مراجعة فيه كل صنف ومصدر الكود.')}</div>`;
+    $('saved').textContent=''; $('s4').classList.remove('hidden'); fillFilters(); render();
+    $('s4').scrollIntoView({behavior:'smooth'});
+  }catch(e){ err('err3',e.message); }
+  busy(false);
+}
+async function saveFile(){
+  try{ const j=await api('/api/po/save');
+    if(j.path){ $('saved').innerHTML='<i class="ic ok"></i>'+T('اتحفظ')+': '+esc(j.path)+' <button class="btn sec" onclick="openF('+JSON.stringify(j.path).replace(/"/g,'&quot;')+')">'+T('افتح الفولدر')+'</button><br><span class="muted small">'+T('وملف المراجعة جنبه، واتسجل في السجل.')+'</span>'+(j.dbNote?'<br><span style="color:var(--bad)">'+esc(j.dbNote)+'</span>':''); } }
+  catch(e){ $('saved').textContent=e.message; }
+}
+async function openF(p){ try{ await api('/api/open-folder',{path:p}); }catch(e){} }
+</script>
+</body>
+</html>
